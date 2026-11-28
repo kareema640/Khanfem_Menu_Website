@@ -1,15 +1,29 @@
 {
-  "name": "kehnfan-menu-website",
-  "version": "1.0.0",
+  "name": "khanfem-restaurant-website",
+  "version": "1.1.0",
   "private": true,
-  "description": "Kehnfan – Good Mornings & Better Bites static menu website",
+  "description": "Khanfem restaurant website and PostgreSQL-backed ordering platform",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node -e \"console.log('Static site ready')\"",
-    "lint": "node --check server.js && node --check js/data.js && node --check js/app.js && node --check js/reservations.js && node --check js/reviews.js && node --check js/checkout.js && node --check js/order.js && node --check js/confirmation.js && node --check js/tracking.js"
+    "build": "node --check server.js && node --check src/app.js && node --check js/data.js",
+    "lint": "node scripts/check-syntax.js",
+    "test": "node --test",
+    "db:migrate": "node scripts/db-migrate.js",
+    "db:seed": "node scripts/db-seed.js",
+    "db:bootstrap-admin": "node scripts/bootstrap-admin.js",
+    "db:backup": "node scripts/db-backup.js",
+    "db:restore": "node scripts/db-restore.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^16.6.1",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3",
+    "zod": "^4.6.7"
   }
 }
