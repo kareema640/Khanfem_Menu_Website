@@ -381,6 +381,7 @@
       <div class="ord-trk-summary-strip">
         <span>${itemCount} ${itemCount === 1 ? 'item' : 'items'} &middot; Total <strong>${fmtMoney(order.total)}</strong> &middot; ${esc(formatPaymentLabel(order.payment))}</span>
       </div>
+      <section class="ord-trk-notifications" id="trkNotifications" aria-live="polite"><h2>Order updates</h2><p>Loading updates…</p></section>
 
       <p class="ord-trk-courier-note" id="trkCourierNote" role="status" hidden>
         A direct courier phone number is not yet assigned for this order. Need help? Call Kehnfan at <a href="tel:+201067182487">01067182487</a>.
@@ -395,6 +396,21 @@
     if (isDelivery) {
       initDeliveryMap(order);
     }
+    loadGuestNotifications(order.orderNumber);
+  }
+
+  async function loadGuestNotifications(orderNumber) {
+    const target = document.getElementById('trkNotifications');
+    if (!target) return;
+    const token = new URLSearchParams(window.location.search).get('token') || '';
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/notifications?token=${encodeURIComponent(token)}`);
+      if (!response.ok) throw new Error('Unable to load order updates.');
+      const { notifications = [] } = await response.json();
+      target.innerHTML = `<h2>Order updates</h2>${notifications.length ? `<ul>${notifications.map(item=>`<li><strong>${esc(item.title)}</strong><p>${esc(item.message)}</p><small>${esc(new Date(item.createdAt).toLocaleString())}</small></li>`).join('')}</ul>` : '<p>No updates yet.</p>'}`;
+    } catch {
+      target.innerHTML = '<h2>Order updates</h2><p>Updates are temporarily unavailable.</p>';
+    }
   }
 
   async function refreshOrder(orderNumber) {
@@ -405,6 +421,7 @@
         const data = await res.json().catch(() => ({}));
         if (data && data.order) {
           renderTracking(data.order);
+          loadGuestNotifications(data.order.orderNumber);
           return data.order;
         }
       }

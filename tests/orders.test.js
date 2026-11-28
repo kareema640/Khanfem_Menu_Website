@@ -28,6 +28,8 @@ after(async () => {
   await query(`DELETE FROM orders WHERE customer_email='integration@example.com' AND customer_name='Integration Test'`);
   await query(`DELETE FROM reservations WHERE customer_email='reservation@example.com' AND customer_name='Reservation Test'`);
   await query(`DELETE FROM reviews WHERE idempotency_key LIKE 'customer-review:review-test-%'`);
+  await query(`DELETE FROM products WHERE legacy_id LIKE 'integration-product-%'`);
+  await query(`DELETE FROM categories WHERE slug LIKE 'integration-category-%'`);
   await query(`DELETE FROM users WHERE email LIKE '%@integration.test'`);
   if (server) await new Promise(resolve => server.close(resolve));
   await closePool();
@@ -174,6 +176,55 @@ test('authenticated customer receives 403 for owner-only management APIs', async
   assert.equal(response.status, 403);
 });
 
+test('owner report API returns selected period summaries and rejects malformed dates', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const report = await owner.request('/admin/reports?from=2026-01-01&to=2026-12-31');
+  assert.equal(report.status, 200);
+  const data = await report.json();
+  assert.ok(Array.isArray(data.daily));
+  assert.ok(Array.isArray(data.weekly));
+  assert.ok(Array.isArray(data.monthly));
+  assert.match(data.revenueDefinition, /Paid, non-demo orders/);
+  const invalid = await owner.request('/admin/reports?from=not-a-date');
+  assert.equal(invalid.status, 400);
+});
+
+test('owner category management validates parent references and deactivates without deleting', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const id = `integration-category-${Date.now()}`;
+  const created = await owner.request('/admin/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name:'Integration Category',description:'Temporary category fixture'})});
+  assert.equal(created.status,201);
+  const updated = await owner.request(`/admin/categories/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Integration Category Updated',description:'Updated temporary fixture'})});
+  assert.equal(updated.status,200);
+  assert.equal((await updated.json()).category.name,'Integration Category Updated');
+  const badParent = await owner.request('/admin/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:`${id}-bad-parent`,name:'Invalid Parent Child',parent:'missing-category'})});
+  assert.equal(badParent.status,400);
+  const deactivated = await owner.request(`/admin/categories/${id}`,{method:'DELETE'});
+  assert.equal(deactivated.status,200);
+  assert.equal((await deactivated.json()).category.active,false);
+  const listed = await owner.request('/admin/categories');
+  assert.equal((await listed.json()).categories.find(category=>category.id===id).active,false);
+});
+
+test('owner product management persists menu fields and removes only the synthetic product', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const id=`integration-product-${Date.now()}`;
+  const created=await owner.request('/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name:'Integration Product',description:'Temporary test menu item',category:'sandwiches',price:9.5,image:null,active:true,available:true,featured:false})});
+  assert.equal(created.status,201);
+  const updated=await owner.request(`/admin/products/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Updated Integration Product',description:'Persisted update',category:'desserts',price:10.25,active:false,available:false,featured:true})});
+  assert.equal(updated.status,200);
+  const listed=await owner.request('/admin/products');
+  const product=(await listed.json()).products.find(item=>item.id===id);
+  assert.equal(product.name,'Updated Integration Product');
+  assert.equal(product.category,'desserts');
+  assert.equal(product.price,10.25);
+  assert.equal(product.active,false);
+  assert.equal(product.available,false);
+  assert.equal(product.featured,true);
+  const deleted=await owner.request(`/admin/products/${id}`,{method:'DELETE'});
+  assert.equal(deleted.status,204);
+});
+
 test('customers can read and unread only their own notifications; guests use the tracking capability', async () => {
   const customer = await createAccount('customer');
   const session = await loginAccount(customer);
@@ -260,6 +311,15 @@ test('reservation creation persists in PostgreSQL and enforces slot capacity', a
   assert.equal(stored.rowCount, 1);
   assert.equal(stored.rows[0].status, 'pending');
   assert.equal(stored.rows[0].party_size, 2);
+  const owner = await loginAccount(await createAccount('admin'));
+  const listed = await owner.request(`/admin/reservations?status=pending&date=${date}&q=${firstData.reservation.reservationNumber}`);
+  assert.equal(listed.status, 200);
+  assert.ok((await listed.json()).reservations.some(item => item.reservationNumber === firstData.reservation.reservationNumber));
+  const reservationId = await query('SELECT id FROM reservations WHERE reservation_number=$1', [firstData.reservation.reservationNumber]);
+  const updated = await owner.request(`/admin/reservations/${reservationId.rows[0].id}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'confirmed'})});
+  assert.equal(updated.status, 200);
+  const persisted = await query('SELECT status FROM reservations WHERE reservation_number=$1', [firstData.reservation.reservationNumber]);
+  assert.equal(persisted.rows[0].status, 'confirmed');
   await query(`DELETE FROM reservations WHERE customer_email='reservation@example.com' AND customer_name='Reservation Test'`);
 });
 

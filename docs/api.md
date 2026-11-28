@@ -24,7 +24,7 @@ Login and signup are rate-limited. Production must set a 32+ character `SESSION_
 | --- | --- |
 | `POST /orders` | Create a delivery or pickup order. Requires `Idempotency-Key` (16–128 safe characters) and JSON `items`, `fulfillment`, contact/address fields, and the matching cash method (`cash-delivery` or `cash-pickup`). Server loads live prices, validates product/add-on availability, calculates configured fees/promotions, and writes order/items/snapshots/payment/history/initial notification transactionally. Returns `{order, trackingToken}`. |
 | `GET /orders/:orderNumber?token=...` | Capability-token lookup for customer confirmation/tracking. The unguessable token is returned at order creation; only its hash is stored. Customer email and phone are omitted from this response. |
-| `GET /orders/:orderNumber/notifications?token=...` | Read notifications for the capability-protected guest order. |
+| `GET /orders/:orderNumber/notifications?token=...` | Read notifications for the capability-protected guest order; the tracking page displays these updates. |
 | `GET /notifications` | Read notifications for the signed-in user. |
 | `PATCH /notifications/:id/read` | Mark an owned notification read (default) or send `{ "isRead": false }` to mark it unread; does not expose other users' notification IDs/data. |
 
@@ -47,13 +47,13 @@ Every `/admin/*` route requires a signed-in session whose role is `admin`; unaut
 | Method and path | Purpose |
 | --- | --- |
 | `GET /admin/overview` | Order counts by status, paid revenue totals, best-selling products, category sales, upcoming reservations, approved rating/count. |
-| `GET /admin/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` | Daily paid/placed totals plus derived Monday-start weekly and monthly summaries. Paid revenue excludes demo and cancelled orders; pending cash is separate. Invalid date syntax returns `400`. |
+| `GET /admin/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` | Daily paid/placed totals plus derived Monday-start weekly and monthly summaries. The owner dashboard Reports tab exposes the date range. Paid revenue excludes demo and cancelled orders; pending cash is separate. Invalid date syntax returns `400`. |
 | `GET /admin/orders` | Recent non-demo orders; optional `status`, `fulfillment`, `q`, `from`, `to` filters. |
 | `GET /admin/orders/:id` | Owner detail, immutable item/option snapshots, and order status history. `:id` accepts order UUID or order number. |
 | `PATCH /admin/orders/:id/status` | Apply a valid lifecycle transition and optional `note`; transactionally records history and a deduplicated in-app notification. Invalid transitions return `409`. |
 | `PATCH /admin/orders/:id/payment` | Owner records `paid`, `failed`, or `refunded`; this is not an external payment-provider capture. |
 | `GET /admin/products`, `POST /admin/products`, `PATCH /admin/products/:id`, `DELETE /admin/products/:id` | List/create/update/delete products. Update price, status, category, availability, description, image, and featured flags through validated payloads. Product hard deletion may be blocked by historical foreign keys; deactivation is safer. |
-| `GET /admin/categories`, `POST /admin/categories` | List/create category and parent/group metadata. |
+| `GET /admin/categories`, `POST /admin/categories`, `PATCH /admin/categories/:id`, `DELETE /admin/categories/:id` | List/create/update categories and parent/group metadata. Delete is a safe soft-deactivation; invalid or cyclic parent changes are rejected. |
 | `GET /admin/reservations` | Owner list with optional `status`, `date`, and `q`. |
 | `PATCH /admin/reservations/:id/status` | Set reservation to confirmed, rejected, cancelled, or completed. |
 | `GET /admin/reviews?status=pending` | List reviews for moderation; status may be filtered. |
