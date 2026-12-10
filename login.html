@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta name="theme-color" content="#2a1710">
+<title>Sign In – Khanfem</title>
+<meta name="description" content="Sign in to your Khanfem account to place orders, track them live, and manage your reservations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-page="login">
+<header class="nav nav--solid" id="nav">
+  <a class="logo" href="index.html#home" aria-label="Khanfem home">Khan<span>fem</span></a>
+  <button class="nav__toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle navigation"><i></i><i></i><i></i></button>
+  <nav class="nav__links" id="navLinks" aria-label="Main">
+    <a href="index.html#home">Home</a><a href="index.html#menu">Menu</a><a href="order.html">Order Online</a><a href="index.html#about">About</a><a href="index.html#reviews">Reviews</a><a href="reservations.html">Reservations</a><a href="index.html#contact">Contact</a>
+  </nav>
+  <div class="nav__tools">
+    <div class="nav__search-wrap" id="navSearchWrap">
+      <form class="nav__search-form" id="navSearchForm" role="search">
+        <input class="nav__search" id="navSearchInput" type="search" placeholder="Search menu..." aria-label="Search menu items" autocomplete="off">
+        <button class="nav__search-clear" id="navSearchClear" type="button" aria-label="Clear search" hidden>×</button>
+        <button class="nav__search-btn" id="navSearchBtn" type="submit" aria-label="Search menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+      </form>
+      <div class="nav__search-results" id="navSearchResults" role="listbox" aria-label="Search results" hidden></div>
+    </div>
+    <button class="nav__cart-btn" id="cartToggle" type="button" aria-label="Open shopping cart" aria-controls="cartDrawer" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg>
+      <span class="nav__cart-badge" id="cartBadge" hidden>0</span>
+    </button>
+  </div>
+</header>
+
+<main class="auth-page">
+  <div class="auth-shell">
+    <div class="res-card auth-card">
+      <div>
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1 class="res-title">Sign <em>in</em></h1>
+      </div>
+      <p class="auth-lead">Sign in to place an order, follow your live tracking, and keep every reservation in one place.</p>
+
+      <div class="auth-banner" id="authSessionBanner" hidden>
+        <span id="authSessionText"></span>
+        <span>
+          <a class="btn btn--olive" href="account.html" style="min-height:36px;padding:0 16px;font-size:12px">My account</a>
+          <button class="btn res-btn-outline" type="button" id="authSwitchUser" style="min-height:36px;padding:0 16px;font-size:12px;flex:none">Use another account</button>
+        </span>
+      </div>
+
+      <form class="res-form" id="loginForm" novalidate>
+        <div class="res-field">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="res-field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+        </div>
+        <p class="res-error" id="loginError" role="alert" hidden></p>
+        <button class="btn btn--olive res-continue" type="submit" id="loginSubmit">Sign in &rarr;</button>
+      </form>
+
+      <p class="auth-switch">New to Khanfem? <a href="signup.html" id="signupLink">Create an account</a></p>
+
+      <div class="auth-demo">
+        <p><strong>Demo owner:</strong> <code>owner@khanfem.demo</code> &middot; <code>Khanfem@Owner2026</code></p>
+        <p><strong>Demo customer:</strong> <code>sara@khanfem.demo</code> &middot; <code>Khanfem@12345</code></p>
+        <p class="account-note">More demo customers: omar@khanfem.demo and nour@khanfem.demo (same customer password).</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="foot" id="contact">
+  <div class="foot__brand"><a class="logo" href="index.html#home">Khan<span>fem</span></a><p>Breakfast sandwiches, coffee and desserts, made fresh every morning.</p></div>
+  <div><h3 class="eyebrow">EXPLORE</h3><ul><li><a href="index.html#menu">Menu</a></li><li><a href="order.html">Order Online</a></li><li><a href="reservations.html">Reservations</a></li><li><a href="index.html#reviews">Reviews</a></li><li><a href="index.html#about">About</a></li></ul></div>
+  <div><h3 class="eyebrow">VISIT</h3><ul><li>15 hours per day</li><li>Nasr City, Egypt</li><li><a href="tel:+201067182487">01067182487</a></li></ul></div>
+  <div><h3 class="eyebrow">NEWSLETTER</h3><p>Fresh news, once a month</p>
+    <div class="news"><input type="text" placeholder="Go to check your order" aria-label="Newsletter"><button type="button" aria-label="Subscribe">→</button></div></div>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/auth-pages.js"></script>
+</body>
+</html>

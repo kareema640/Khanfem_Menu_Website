@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="32" fill="#2a1710"/>
+  <circle cx="32" cy="32" r="29" fill="#4a4421"/>
+  <circle cx="32" cy="32" r="25.5" fill="none" stroke="#6b5a34" stroke-width="1"/>
+  <text x="32" y="44" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="33" font-weight="600" fill="#faf0e6">K</text>
+  <circle cx="48.5" cy="17.5" r="4" fill="#b08d57"/>
+</svg>

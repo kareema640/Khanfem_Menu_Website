@@ -3,7 +3,9 @@
   if (!root || !window.MENU) return;
 
   const CART = window.KEHNFAN_CART;
+  const AUTH = window.KEHNFAN_AUTH || null;
   const { currency } = window.MENU;
+  const getTrackingToken = () => new URLSearchParams(window.location.search).get('token') || '';
   const LAST_ORDER_KEY = 'kehnfan_last_order_v1';
   const ORDERS_MAP_KEY = 'kehnfan_orders_v1';
 
@@ -16,18 +18,7 @@
 
   let currentOrder = null;
   let pollTimer = null;
-  let mapsConfig = null;
-  let mapInitializedFor = '';
-  let quotaExceeded = false;
-
-  const quotaBanner = document.getElementById('gmpQuotaBanner');
-  window.addEventListener('gmp-quota-exceeded', () => {
-    quotaExceeded = true;
-    if (quotaBanner) quotaBanner.hidden = false;
-    if (currentOrder && currentOrder.fulfillment !== 'pickup') {
-      renderMapFallback(currentOrder);
-    }
-  });
+  const mapState = { key: '' };
 
   function formatClock(iso) {
     if (!iso) return '';
@@ -57,55 +48,28 @@
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryText || 'Nasr City, Cairo, Egypt')}`;
   }
 
-  function loadGoogleMapsBootstrap(apiKey) {
-    if (window.google && window.google.maps && typeof window.google.maps.importLibrary === 'function') {
-      return Promise.resolve();
-    }
-    if (window.__kehnfanMapsLoaderPromise) {
-      return window.__kehnfanMapsLoaderPromise;
-    }
-    window.__kehnfanMapsLoaderPromise = new Promise((resolve, reject) => {
-      try {
-        (g => {
-          var h, a, k, p = 'The Google Maps JavaScript API', c = 'google', l = 'importLibrary', q = '__ib__', m = document, b = window;
-          b = b[c] || (b[c] = {});
-          var d = b.maps || (b.maps = {}), r = new Set(), e = new URLSearchParams(),
-            u = () => h || (h = new Promise(async (f, n) => {
-              await (a = m.createElement('script'));
-              e.set('libraries', [...r] + '');
-              for (k in g) e.set(k.replace(/[A-Z]/g, t => '_' + t[0].toLowerCase()), g[k]);
-              e.set('callback', c + '.maps.' + q);
-              a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
-              d[q] = f;
-              a.onerror = () => h = n(Error(p + ' could not load.'));
-              a.nonce = m.querySelector('script[nonce]')?.nonce || '';
-              m.head.append(a);
-            }));
-          d[l] ? console.warn(p + ' only loads once. Ignoring:', g) : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
-        })({
-          key: apiKey,
-          v: 'weekly'
-        });
-        resolve();
-      } catch (err) {
-        reject(err);
-      }
-    });
-    return window.__kehnfanMapsLoaderPromise;
+  function directionsUrl(order) {
+    const origin = 'Khanfem, Nasr City, Cairo, Egypt';
+    const destination = order.address || 'Cairo, Egypt';
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
   }
 
-  function setMapOverlayVisible(canvas, visible) {
-    const card = canvas && canvas.closest ? canvas.closest('.ord-trk-map-card') : null;
-    const overlay = card ? card.querySelector('.ord-trk-map-overlay') : null;
-    if (overlay) overlay.hidden = !visible;
+  function googleMapsEmbedUrl(order) {
+    const destination = String(order.address || '').trim() || 'Nasr City, Cairo, Egypt';
+    const origin = 'Khanfem Cafe, Nasr City, Cairo, Egypt';
+    return `https://www.google.com/maps?saddr=${encodeURIComponent(origin)}&daddr=${encodeURIComponent(destination)}&output=embed`;
+  }
+
+  function cleanupMap() {
+    mapState.key = '';
   }
 
   function renderMapFallback(order) {
     const canvas = document.getElementById('deliveryMap');
     if (!canvas) return;
-    setMapOverlayVisible(canvas, false);
+    const foot = document.getElementById('trkMapFoot');
+    if (foot) foot.hidden = true;
     const address = order.address || 'Delivery address';
-    const mapsHref = buildMapsExternalUrl(address);
     canvas.innerHTML = `<div class="ord-trk-map-fallback">
       <div class="ord-trk-map-pin" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -115,149 +79,67 @@
       </div>
       <strong>Delivery destination</strong>
       <span>${esc(address)}</span>
-      <a class="btn btn--olive ord-trk-map-link" href="${mapsHref}" target="_blank" rel="noopener noreferrer">Open in Google Maps &rarr;</a>
+      <a class="btn btn--olive ord-trk-map-link" href="${directionsUrl(order)}" target="_blank" rel="noopener noreferrer">Open in Google Maps &rarr;</a>
     </div>`;
   }
 
-  function renderEmbedMap(order, apiKey) {
-    const canvas = document.getElementById('deliveryMap');
-    if (!canvas || !apiKey) return false;
-    setMapOverlayVisible(canvas, true);
-    const query = order.address || 'Cairo, Egypt';
-    const params = new URLSearchParams({
-      key: apiKey,
-      q: query,
-      zoom: '15',
-      solution_id: 'gmp_mcp_codeassist_v1_aistudio'
-    });
-    canvas.innerHTML = `<iframe
-      class="ord-trk-map-iframe"
-      title="Delivery location map"
-      loading="lazy"
-      referrerpolicy="strict-origin-when-cross-origin"
-      src="https://www.google.com/maps/embed/v1/place?${params.toString()}"
-      allowfullscreen></iframe>`;
-    return true;
+  function mapFootView(order) {
+    const eta = getEtaTimeText(order);
+    switch (order.orderStatus) {
+      case 'out_for_delivery': return { title: 'Courier is on the way', sub: `Estimated arrival ${eta} · Demo tracking`, live: true };
+      case 'delivered': return { title: 'Delivered', sub: 'Your order has arrived', live: false };
+      case 'completed': return { title: 'Order completed', sub: 'Thank you for ordering', live: false };
+      case 'preparing': return { title: 'Being prepared', sub: `Estimated arrival ${eta}`, live: false };
+      case 'confirmed': return { title: 'Order confirmed', sub: `Estimated arrival ${eta}`, live: false };
+      case 'cancelled': return { title: 'Order cancelled', sub: 'This order was cancelled', live: false };
+      default: return { title: 'Order received', sub: `Estimated arrival ${eta}`, live: false };
+    }
   }
 
-  async function initDeliveryMap(order) {
+  function renderMapFoot(order) {
+    const foot = document.getElementById('trkMapFoot');
+    if (!foot) return;
+    foot.hidden = false;
+    const view = mapFootView(order);
+    foot.innerHTML = `<div class="ord-trk-map-state${view.live ? ' is-live' : ''}">
+        <span class="ord-trk-map-pulse" aria-hidden="true"></span>
+        <div><strong>${esc(view.title)}</strong><span>${esc(view.sub)}</span></div>
+      </div>
+      <a class="ord-trk-map-open" href="${directionsUrl(order)}" target="_blank" rel="noopener noreferrer">Google Maps &nearr;</a>`;
+  }
+
+  function renderMapEmbed(order) {
     const canvas = document.getElementById('deliveryMap');
     if (!canvas) return;
-
-    const renderKey = `${order.orderNumber}::${order.address}`;
-    if (mapInitializedFor === renderKey && canvas.childElementCount > 0) return;
-
-    if (quotaExceeded) {
-      renderMapFallback(order);
-      return;
-    }
-
-    if (!mapsConfig) {
-      try {
-        const res = await fetch('/api/maps-config');
-        if (res.ok) mapsConfig = await res.json();
-      } catch {
-        mapsConfig = { apiKey: '' };
-      }
-    }
-
-    const apiKey = mapsConfig && mapsConfig.apiKey ? mapsConfig.apiKey : '';
-    if (!apiKey) {
-      renderMapFallback(order);
-      mapInitializedFor = renderKey;
-      return;
-    }
-
-    let loc = order.deliveryLocation;
-    if ((!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') && order.address) {
-      try {
-        const geoRes = await fetch(`/api/geocode?address=${encodeURIComponent(order.address)}`);
-        if (geoRes.status === 429) {
-          window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-          renderMapFallback(order);
-          mapInitializedFor = renderKey;
-          return;
-        }
-        if (geoRes.ok) {
-          const geoData = await geoRes.json().catch(() => ({}));
-          if (geoData.quotaExceeded) {
-            window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-            renderMapFallback(order);
-            mapInitializedFor = renderKey;
-            return;
-          }
-          if (geoData.location && typeof geoData.location.lat === 'number' && typeof geoData.location.lng === 'number') {
-            loc = geoData.location;
-            order.deliveryLocation = loc;
-          }
-        }
-      } catch {}
-    }
-
-    if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') {
-      renderEmbedMap(order, apiKey);
-      mapInitializedFor = renderKey;
-      return;
-    }
-
-    try {
-      await loadGoogleMapsBootstrap(apiKey);
-      const { Map } = await google.maps.importLibrary('maps');
-      const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
-
-      if (quotaExceeded) {
-        renderMapFallback(order);
-        return;
-      }
-
-      const targetPos = { lat: loc.lat, lng: loc.lng };
-      const map = new Map(canvas, {
-        center: targetPos,
-        zoom: 15,
-        mapId: 'DEMO_MAP_ID',
-        gestureHandling: 'cooperative',
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: true,
-        internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio']
-      });
-
-      const pin = new PinElement({
-        background: '#4a4421',
-        borderColor: '#2a1710',
-        glyphColor: '#faf0e6'
-      });
-
-      const marker = new AdvancedMarkerElement({
-        map,
-        position: targetPos,
-        title: order.address || 'Delivery Location'
-      });
-      marker.append(pin);
-      setMapOverlayVisible(canvas, true);
-
-      mapInitializedFor = renderKey;
-    } catch {
-      if (!renderEmbedMap(order, apiKey)) {
-        renderMapFallback(order);
-      }
-      mapInitializedFor = renderKey;
-    }
+    const destination = String(order.address || '').trim();
+    if (!destination) { renderMapFallback(order); return; }
+    const renderKey = `${order.orderNumber}::${destination}`;
+    if (mapState.key === renderKey && canvas.querySelector('.ord-trk-map-iframe')) return;
+    mapState.key = renderKey;
+    canvas.innerHTML = `<iframe class="ord-trk-map-iframe" title="Google Maps route from Khanfem to the delivery address" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen src="${esc(googleMapsEmbedUrl(order))}"></iframe>
+      <a class="ord-trk-map-overlay" href="${directionsUrl(order)}" target="_blank" rel="noopener noreferrer" aria-label="Open this delivery route in Google Maps">
+        <span class="ord-trk-map-open-pill">Open in Google Maps <span aria-hidden="true">&nearr;</span></span>
+      </a>`;
+    renderMapFoot(order);
   }
 
   function renderMissingOrder(lookupError) {
+    const signedIn = Boolean(AUTH && AUTH.user);
+    const accountAction = signedIn
+      ? '<a class="btn btn--olive" href="account.html#orders">My orders</a>'
+      : `<a class="btn btn--olive" href="${AUTH ? esc(AUTH.loginUrl('account.html')) : 'login.html'}">Sign in to track</a>`;
     root.innerHTML = `<div class="res-card ord-trk-card ord-conf-empty">
       <p class="eyebrow">ORDER TRACKING</p>
       <h1 class="res-title res-title--center">Track your <em>order</em></h1>
-      <p class="ord-conf-empty__desc">Enter your order ID to check live kitchen and delivery progress.</p>
+      <p class="ord-conf-empty__desc">Enter your order ID to check live kitchen and delivery progress. Sign in to see every order saved to your account.</p>
       <form class="ord-lookup-form" id="trkLookupForm" novalidate>
-        <input id="trkLookupInput" type="text" placeholder="e.g. KF-ORD-12345" aria-label="Order ID" required>
+        <input id="trkLookupInput" type="text" placeholder="e.g. KF-ORD-1234 or KF-DEMO-1003" aria-label="Order ID" required>
         <button type="submit" class="btn btn--olive">Track Order</button>
       </form>
       ${lookupError ? `<p class="res-error" role="alert">${esc(lookupError)}</p>` : ''}
       <div class="ord-conf-empty__actions">
+        ${accountAction}
         <a class="btn res-btn-outline" href="order.html">Order Online &rarr;</a>
-        <a class="btn res-btn-outline" href="index.html#home">Back to Home</a>
       </div>
     </div>`;
   }
@@ -299,41 +181,41 @@
     const tracking = order.tracking || { status: order.orderStatus, statusLabel: order.orderStatus, stageIndex: 0, timeline: [] };
     const isDelivery = order.fulfillment !== 'pickup';
     const etaTime = getEtaTimeText(order);
+    const headerState = order.orderStatus === 'cancelled'
+      ? 'CANCELLED'
+      : (['delivered', 'completed'].includes(order.orderStatus) ? 'DELIVERED' : `ARRIVING ${etaTime}`);
     const headerMeta = isDelivery
-      ? `ORDER #${order.orderNumber} &middot; ${tracking.stageIndex === 3 ? 'DELIVERED' : `ARRIVING ${etaTime}`}`
+      ? `ORDER #${order.orderNumber} &middot; ${headerState}`
       : `ORDER #${order.orderNumber} &middot; PICKUP ${order.pickupTime || 'SOON'}`;
     const itemCount = (order.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0);
 
-    document.title = `Track Order #${order.orderNumber} – Kehnfan`;
+    document.title = `Track Order #${order.orderNumber} – Khanfem`;
 
-    // If re-rendering the same delivery order, only update the header & timeline in place so the Google Map does not flicker!
+    // Re-rendering the same delivery order updates the header, timeline and map status in place so the map does not flicker.
     const existingTimeline = document.getElementById('trkTimelineMount');
     const existingHeaderMeta = document.getElementById('trkHeaderMeta');
     if (prevOrderNumber === order.orderNumber && existingTimeline && existingHeaderMeta) {
       existingHeaderMeta.innerHTML = headerMeta;
       existingTimeline.innerHTML = renderTimeline(tracking, order);
+      if (document.getElementById('deliveryMap')) renderMapFoot(order);
       return;
     }
 
     const mapsExternalHref = buildMapsExternalUrl(
-      isDelivery ? order.address : 'Kehnfan Nasr City Cairo Egypt'
+      isDelivery ? order.address : 'Khanfem Nasr City Cairo Egypt'
     );
 
     const rightPanel = isDelivery
       ? `<div class="ord-trk-map-card">
-          <div id="deliveryMap" class="ord-trk-map" aria-label="Delivery location map"></div>
-          <div class="ord-trk-map-overlay" hidden>
-            <strong>Delivering to</strong>
-            <span>${esc(order.address)}</span>
-            <a href="${mapsExternalHref}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
-          </div>
+          <div id="deliveryMap" class="ord-trk-map" aria-label="Delivery route map"></div>
+          <div class="ord-trk-map-foot" id="trkMapFoot" hidden></div>
         </div>`
       : `<div class="ord-trk-pickup-card">
           <div class="ord-trk-pickup-top">
-            <img class="ord-trk-pickup-img" src="assets/images/backgrounds/our-story.jpg" alt="Kehnfan Cafe Nasr City">
+            <img class="ord-trk-pickup-img" src="assets/images/backgrounds/our-story.jpg" alt="Khanfem Cafe Nasr City">
             <div>
               <p class="eyebrow">PICKUP BRANCH</p>
-              <h2>Kehnfan &middot; Nasr City</h2>
+              <h2>Khanfem &middot; Nasr City</h2>
               <p class="ord-trk-pickup-sub">Nasr City, Cairo, Egypt &middot; Open 15 hours daily</p>
             </div>
           </div>
@@ -360,6 +242,8 @@
           Call Café
         </a>`;
 
+    if (prevOrderNumber !== order.orderNumber) cleanupMap();
+
     root.innerHTML = `<div class="res-card ord-trk-card">
       <div class="ord-trk-head">
         <div>
@@ -384,7 +268,7 @@
       <section class="ord-trk-notifications" id="trkNotifications" aria-live="polite"><h2>Order updates</h2><p>Loading updates…</p></section>
 
       <p class="ord-trk-courier-note" id="trkCourierNote" role="status" hidden>
-        A direct courier phone number is not yet assigned for this order. Need help? Call Kehnfan at <a href="tel:+201067182487">01067182487</a>.
+        A direct courier phone number is not yet assigned for this order. Need help? Call Khanfem at <a href="tel:+201067182487">01067182487</a>.
       </p>
 
       <div class="ord-trk-actions">
@@ -394,17 +278,20 @@
     </div>`;
 
     if (isDelivery) {
-      initDeliveryMap(order);
+      renderMapEmbed(order);
     }
-    loadGuestNotifications(order.orderNumber);
+    loadOrderNotifications(order.orderNumber);
   }
 
-  async function loadGuestNotifications(orderNumber) {
+  async function loadOrderNotifications(orderNumber) {
     const target = document.getElementById('trkNotifications');
     if (!target) return;
-    const token = new URLSearchParams(window.location.search).get('token') || '';
+    const token = getTrackingToken();
+    const url = token
+      ? `/api/orders/${encodeURIComponent(orderNumber)}/notifications?token=${encodeURIComponent(token)}`
+      : `/api/account/orders/${encodeURIComponent(orderNumber)}/notifications`;
     try {
-      const response = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/notifications?token=${encodeURIComponent(token)}`);
+      const response = await fetch(url, { credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unable to load order updates.');
       const { notifications = [] } = await response.json();
       target.innerHTML = `<h2>Order updates</h2>${notifications.length ? `<ul>${notifications.map(item=>`<li><strong>${esc(item.title)}</strong><p>${esc(item.message)}</p><small>${esc(new Date(item.createdAt).toLocaleString())}</small></li>`).join('')}</ul>` : '<p>No updates yet.</p>'}`;
@@ -413,17 +300,34 @@
     }
   }
 
+  async function fetchTrackedOrder(orderNumber) {
+    const token = getTrackingToken();
+    if (token) {
+      return fetch(`/api/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`, { credentials: 'same-origin' });
+    }
+    const user = AUTH ? await AUTH.ready : null;
+    if (!user) return null;
+    return fetch(`/api/account/orders/${encodeURIComponent(orderNumber)}`, { credentials: 'same-origin' });
+  }
+
   async function refreshOrder(orderNumber) {
     try {
-      const token = new URLSearchParams(window.location.search).get('token') || '';
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`);
+      const res = await fetchTrackedOrder(orderNumber);
+      if (!res) {
+        renderMissingOrder('Please sign in to track this order.');
+        return null;
+      }
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         if (data && data.order) {
           renderTracking(data.order);
-          loadGuestNotifications(data.order.orderNumber);
+          loadOrderNotifications(data.order.orderNumber);
           return data.order;
         }
+      }
+      if (res.status === 401) {
+        renderMissingOrder('Please sign in to track this order.');
+        return null;
       }
     } catch {}
     renderMissingOrder('Unable to load the live order status. Please try again.');
@@ -434,8 +338,8 @@
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       const updated = await refreshOrder(orderNumber);
-      const stage = updated && updated.tracking ? updated.tracking.stageIndex : 0;
-      if (stage >= 3) {
+      const finished = updated && ['delivered', 'completed', 'cancelled'].includes(updated.orderStatus);
+      if (finished) {
         clearInterval(pollTimer);
       }
     }, 10000);
@@ -444,28 +348,41 @@
   async function init() {
     const params = new URLSearchParams(window.location.search);
     const paramOrder = (params.get('order') || '').trim().replace(/^#/, '');
-
-
     const token = params.get('token') || '';
     const targetNumber = paramOrder;
-    if (!targetNumber || !token) {
-      renderMissingOrder('A secure tracking link is required.');
+    if (!targetNumber) {
+      renderMissingOrder('');
       return;
+    }
+    if (!token) {
+      const user = AUTH ? await AUTH.ready : null;
+      if (!user) {
+        renderMissingOrder('This order is linked to a customer account. Please sign in to view it.');
+        return;
+      }
     }
 
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(targetNumber)}?token=${encodeURIComponent(token)}`);
+      const res = await fetchTrackedOrder(targetNumber);
+      if (!res) {
+        renderMissingOrder('Please sign in to track this order.');
+        return;
+      }
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         if (data && data.order) {
           renderTracking(data.order);
-          if (!data.order.tracking || data.order.tracking.stageIndex < 3) {
+          if (!['delivered', 'completed', 'cancelled'].includes(data.order.orderStatus)) {
             startPolling(data.order.orderNumber);
           }
           return;
         }
       }
-      renderMissingOrder('Order not found or tracking link expired.');
+      if (res.status === 401) {
+        renderMissingOrder('Please sign in with the account used to place this order.');
+        return;
+      }
+      renderMissingOrder(token ? 'Order not found or tracking link expired.' : 'Order not found in your account.');
     } catch {
       renderMissingOrder('Unable to load order tracking right now.');
     }
@@ -484,8 +401,10 @@
       const input = document.getElementById('trkLookupInput');
       const code = input ? input.value.trim().replace(/^#/, '') : '';
       if (!code) return;
-      const token = new URLSearchParams(window.location.search).get('token') || '';
-      window.location.href = `tracking.html?order=${encodeURIComponent(code.toUpperCase())}&token=${encodeURIComponent(token)}`;
+      const token = getTrackingToken();
+      window.location.href = token
+        ? `tracking.html?order=${encodeURIComponent(code.toUpperCase())}&token=${encodeURIComponent(token)}`
+        : `tracking.html?order=${encodeURIComponent(code.toUpperCase())}`;
     }
   });
 

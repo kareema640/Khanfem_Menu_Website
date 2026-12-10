@@ -145,5 +145,8 @@
       if(!['orderDetail','closeOrderDetail','clearOrderFilters','clearResFilters','resDetail','closeResDetail'].some(key=>button.dataset[key]!==undefined)){await loadOverview();await loadTab();}
     } catch(error) { $('#admError').textContent=error.message; }
   });
-  api('/auth/session').then(({user})=>user?.role==='admin'?showDashboard(user):showLoggedOut()).catch(()=>showLoggedOut());
+  api('/auth/session').then(({user})=>{
+    if(user && user.role!=='admin'){ window.location.replace('account.html'); return; }
+    user?.role==='admin'?showDashboard(user):showLoggedOut();
+  }).catch(()=>showLoggedOut());
 })();

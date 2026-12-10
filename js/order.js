@@ -182,7 +182,7 @@
     const addonsList = getAddonsForProduct(p);
     const unitTotal = calcModalUnitTotal(p);
     const lineTotal = Number((unitTotal * modalState.qty).toFixed(2));
-    const description = p.description || 'Prepared fresh to order at Kehnfan using quality ingredients.';
+    const description = p.description || 'Prepared fresh to order at Khanfem using quality ingredients.';
     const mediaHTML = p.image
       ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">`
       : `<div class="ph">${esc(p.name)}</div>`;

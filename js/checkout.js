@@ -3,6 +3,7 @@
   if (!root || !window.MENU) return;
 
   const CART = window.KEHNFAN_CART;
+  const AUTH = window.KEHNFAN_AUTH || null;
   const { products, currency } = window.MENU;
   const byId = Object.fromEntries(products.map(p => [p.id, p]));
   const CART_KEY = 'kehnfan_cart_v1';
@@ -578,6 +579,10 @@
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`) },
         body: JSON.stringify(payload)
       });
+      if (res.status === 401) {
+        window.location.replace(AUTH ? AUTH.loginUrl('checkout.html') : 'login.html?next=checkout.html');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.order) {
         state.submitError = data.error || 'Could not place your order. Please try again.';
@@ -752,5 +757,21 @@
     if (e.key === CART_KEY && state.step !== 3) render();
   });
 
-  render();
+  async function boot() {
+    if (AUTH) {
+      const user = await AUTH.ready;
+      if (!user) {
+        if (getCartItems().length) {
+          window.location.replace(AUTH.loginUrl('checkout.html'));
+          return;
+        }
+      } else {
+        if (!state.fullName) state.fullName = user.name || '';
+        if (!state.phone) state.phone = user.phone || '';
+      }
+    }
+    render();
+  }
+
+  boot();
 })();
