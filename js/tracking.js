@@ -387,7 +387,7 @@
           <p class="ord-trk-current-status" id="trkCurrentStatus">Current status: ${esc(currentStatusLabel)}</p>
           <p class="ord-trk-connection" id="trkConnectionStatus" role="status" aria-live="polite">${esc(connectedMessage())}</p>
         </div>
-        <a class="ord-trk-receipt-link" href="confirmation.html?order=${encodeURIComponent(order.orderNumber)}">View Order Receipt &rarr;</a>
+        <a class="ord-trk-receipt-link" href="confirmation.html?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(new URLSearchParams(window.location.search).get('token') || '')}">View Order Receipt &rarr;</a>
       </div>
 
       <div class="ord-trk-grid">
