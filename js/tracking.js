@@ -16,6 +16,7 @@
 
   let currentOrder = null;
   let pollTimer = null;
+  let pollInProgress = false;
   let mapsConfig = null;
   let mapInitializedFor = '';
   let quotaExceeded = false;
@@ -293,6 +294,20 @@
     </ol>`;
   }
 
+  function isTerminalOrder(order) {
+    return Boolean(order && (order.orderStatus === 'cancelled' || order.orderStatus === 'completed'
+      || (order.fulfillment !== 'pickup' && order.orderStatus === 'delivered')));
+  }
+
+  function updateConnectionStatus(message) {
+    const target = document.getElementById('trkConnectionStatus');
+    if (target) target.textContent = message;
+  }
+
+  function connectedMessage() {
+    return `Live updates connected · Checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`;
+  }
+
   function renderTracking(order) {
     const prevOrderNumber = currentOrder ? currentOrder.orderNumber : '';
     currentOrder = order;
@@ -300,11 +315,12 @@
     const isDelivery = order.fulfillment !== 'pickup';
     const etaTime = getEtaTimeText(order);
     const headerMeta = isDelivery
-      ? `ORDER #${order.orderNumber} &middot; ${tracking.stageIndex === 3 ? 'DELIVERED' : `ARRIVING ${etaTime}`}`
+      ? `ORDER #${order.orderNumber} &middot; ${isTerminalOrder(order) ? (order.orderStatus === 'cancelled' ? 'CANCELLED' : 'DELIVERED') : `ARRIVING ${etaTime}`}`
       : `ORDER #${order.orderNumber} &middot; PICKUP ${order.pickupTime || 'SOON'}`;
+    const currentStatusLabel = tracking.statusLabel || String(order.orderStatus || 'pending').replaceAll('_', ' ');
     const itemCount = (order.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0);
 
-    document.title = `Track Order #${order.orderNumber} – Kehnfan`;
+    document.title = `Track Order #${order.orderNumber} – Khanfem`;
 
     // If re-rendering the same delivery order, only update the header & timeline in place so the Google Map does not flicker!
     const existingTimeline = document.getElementById('trkTimelineMount');
@@ -312,6 +328,9 @@
     if (prevOrderNumber === order.orderNumber && existingTimeline && existingHeaderMeta) {
       existingHeaderMeta.innerHTML = headerMeta;
       existingTimeline.innerHTML = renderTimeline(tracking, order);
+      const currentStatus = document.getElementById('trkCurrentStatus');
+      if (currentStatus) currentStatus.textContent = `Current status: ${currentStatusLabel}`;
+      updateConnectionStatus(connectedMessage());
       return;
     }
 
@@ -365,6 +384,8 @@
         <div>
           <h1 class="ord-trk-title">Track your <em>order</em></h1>
           <p class="eyebrow ord-trk-sub" id="trkHeaderMeta">${headerMeta}</p>
+          <p class="ord-trk-current-status" id="trkCurrentStatus">Current status: ${esc(currentStatusLabel)}</p>
+          <p class="ord-trk-connection" id="trkConnectionStatus" role="status" aria-live="polite">${esc(connectedMessage())}</p>
         </div>
         <a class="ord-trk-receipt-link" href="confirmation.html?order=${encodeURIComponent(order.orderNumber)}">View Order Receipt &rarr;</a>
       </div>
@@ -396,7 +417,6 @@
     if (isDelivery) {
       initDeliveryMap(order);
     }
-    loadGuestNotifications(order.orderNumber);
   }
 
   async function loadGuestNotifications(orderNumber) {
@@ -417,26 +437,40 @@
     try {
       const token = new URLSearchParams(window.location.search).get('token') || '';
       const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`);
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data && data.order) {
-          renderTracking(data.order);
-          loadGuestNotifications(data.order.orderNumber);
-          return data.order;
-        }
+      if (res.status === 404) {
+        updateConnectionStatus('This secure tracking link could not be validated. Check the order number and tracking link.');
+        clearInterval(pollTimer);
+        return null;
       }
-    } catch {}
-    renderMissingOrder('Unable to load the live order status. Please try again.');
-    return null;
+      if (!res.ok) {
+        updateConnectionStatus('Connection issue · Showing the last saved status and retrying…');
+        return null;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!data.order) {
+        updateConnectionStatus('The tracking service returned an invalid response. Retrying…');
+        return null;
+      }
+      renderTracking(data.order);
+      updateConnectionStatus(isTerminalOrder(data.order) ? `Final status · ${data.order.tracking?.statusLabel || data.order.orderStatus}` : connectedMessage());
+      await loadGuestNotifications(data.order.orderNumber);
+      return data.order;
+    } catch {
+      updateConnectionStatus('Connection issue · Showing the last saved status and retrying…');
+      return null;
+    }
   }
 
   function startPolling(orderNumber) {
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
-      const updated = await refreshOrder(orderNumber);
-      const stage = updated && updated.tracking ? updated.tracking.stageIndex : 0;
-      if (stage >= 3) {
-        clearInterval(pollTimer);
+      if (pollInProgress) return;
+      pollInProgress = true;
+      try {
+        const updated = await refreshOrder(orderNumber);
+        if (isTerminalOrder(updated)) clearInterval(pollTimer);
+      } finally {
+        pollInProgress = false;
       }
     }, 10000);
   }
@@ -459,9 +493,9 @@
         const data = await res.json().catch(() => ({}));
         if (data && data.order) {
           renderTracking(data.order);
-          if (!data.order.tracking || data.order.tracking.stageIndex < 3) {
-            startPolling(data.order.orderNumber);
-          }
+          await loadGuestNotifications(data.order.orderNumber);
+          if (isTerminalOrder(data.order)) updateConnectionStatus(`Final status · ${data.order.tracking?.statusLabel || data.order.orderStatus}`);
+          else startPolling(data.order.orderNumber);
           return;
         }
       }

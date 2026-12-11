@@ -4,6 +4,8 @@
 
   const CART = window.KEHNFAN_CART;
   const { currency } = window.MENU;
+  const esc = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const fmtMoney = value => CART ? CART.fmtMoney(value) : `${currency}${Number(value) || 0}`;
   function formatPaymentLabel(payment) {
     if (!payment) return 'Cash on Delivery';
     if (payment.method === 'cash-delivery') return 'Cash on Delivery';
