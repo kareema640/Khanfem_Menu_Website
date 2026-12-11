@@ -6,11 +6,7 @@
   const AUTH = window.KEHNFAN_AUTH || null;
   const { currency } = window.MENU;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const fmtMoney = n => {
-    if (CART) return CART.fmtMoney(n);
-    const val = Number(n || 0);
-    return Number.isInteger(val) ? currency + val : currency + Number(val.toFixed(2));
-  };
+  const fmtMoney = (n, code = currency.trim()) => code === 'USD' ? `$${Number(n || 0).toFixed(2)}` : `${code} ${Number(n || 0).toFixed(2)}`;
   function formatPaymentLabel(payment) {
     if (!payment) return 'Cash on Delivery';
     if (payment.method === 'cash-delivery') return 'Cash on Delivery';
@@ -92,18 +88,18 @@
             return `<div class="ord-conf-row">
               <span class="ord-conf-row__item">
                 <span>${item.qty} &times; ${esc(item.name)}${esc(extraText)}</span>
-                <small class="ord-conf-row__unit">${fmtMoney(item.unitPrice)} each</small>
+                <small class="ord-conf-row__unit">${fmtMoney(item.unitPrice, order.currencyCode)} each</small>
               </span>
-              <strong class="ord-conf-row__price">${fmtMoney(item.lineTotal)}</strong>
+              <strong class="ord-conf-row__price">${fmtMoney(item.lineTotal, order.currencyCode)}</strong>
             </div>`;
           }).join('')}
           ${order.discount > 0 ? `<div class="ord-conf-row ord-conf-row--discount">
             <span>Promo (${esc(order.promoCode)})</span>
-            <strong>&minus;${fmtMoney(order.discount)}</strong>
+            <strong>&minus;${fmtMoney(order.discount, order.currencyCode)}</strong>
           </div>` : ''}
           <div class="ord-conf-row">
             <span>${feeLabel}</span>
-            <strong>${fmtMoney(order.fee)}</strong>
+            <strong>${fmtMoney(order.fee, order.currencyCode)}</strong>
           </div>
         </div>
 
@@ -111,7 +107,7 @@
 
         <div class="ord-conf-total">
           <span>Total</span>
-          <strong>${fmtMoney(order.total)}</strong>
+          <strong>${fmtMoney(order.total, order.currencyCode)}</strong>
         </div>
       </section>
 

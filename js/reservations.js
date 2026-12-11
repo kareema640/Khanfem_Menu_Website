@@ -11,8 +11,8 @@
   const GUEST_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8+'];
   const DEFAULT_SLOTS = ['8:00', '8:30', '9:00', '9:30', '10:00', '10:30', '11:00', '11:30', '12:00'];
   const OCCASIONS = ['Birthday', 'Anniversary', 'Family', 'Business'];
-  const MENU_DATA = window.MENU || { products: [], categories: [], currency: '$' };
-  const CURRENCY = MENU_DATA.currency || '$';
+  const MENU_DATA = window.MENU || { products: [], categories: [], currency: 'EGP' };
+  const CURRENCY = `${MENU_DATA.currency || 'EGP'} `;
   const MENU_PRODUCTS = Array.isArray(MENU_DATA.products) ? MENU_DATA.products : [];
   const MENU_CATEGORIES = Array.isArray(MENU_DATA.categories) ? MENU_DATA.categories : [];
   const isDrink = p => p.category === 'hot-drinks' || p.category === 'cold-drinks';

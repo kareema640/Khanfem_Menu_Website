@@ -75,6 +75,8 @@ test('guests are required to sign in before placing an order', async () => {
 test('catalog and categories are returned from the seeded database', () => {
   assert.ok(catalog.products.length >= 56);
   assert.ok(catalog.categories.some(item => item.id === 'sandwiches'));
+  assert.equal(catalog.currency, 'EGP');
+  assert.ok(catalog.products.every(item => item.currencyCode === 'EGP' && item.price >= 35 && item.price <= 220));
   assert.equal(catalog.products.find(item => item.id === goodProduct().id).price, goodProduct().price);
 });
 
@@ -84,6 +86,8 @@ test('valid checkout persists database-priced order/item snapshots and retrieves
   assert.equal(response.status, 201);
   assert.ok(data.order.orderNumber);
   assert.ok(data.trackingToken);
+  assert.equal(data.order.currencyCode, 'EGP');
+  assert.equal(data.order.fee, 30);
   assert.equal(data.order.items[0].unitPrice, product.price);
   assert.equal(data.order.subtotal, Math.round(product.price * 2 * 100) / 100);
   assert.equal(data.order.total, data.order.subtotal + data.order.fee - data.order.discount);
@@ -313,7 +317,7 @@ test('owner status update persists history and deduplicates status notifications
   assert.ok((await guestNotifications.json()).notifications.some(item => item.type === 'order_status' && item.title === 'Order confirmed'));
   const payment = await session.request(`/admin/orders/${encodeURIComponent(orderNumber)}/payment`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'paid'})});
   assert.equal(payment.status, 200);
-  const paidReport = await query(`SELECT d.paid_orders,d.paid_revenue FROM reporting_daily_sales d WHERE d.day=(SELECT created_at::date FROM orders WHERE order_number=$1)`, [orderNumber]);
+  const paidReport = await query(`SELECT d.paid_orders,d.paid_revenue FROM reporting_daily_sales d WHERE d.day=(SELECT created_at::date FROM orders WHERE order_number=$1) AND d.currency_code=(SELECT currency_code FROM orders WHERE order_number=$1)`, [orderNumber]);
   assert.equal(Number(paidReport.rows[0].paid_orders) >= 1, true);
   assert.equal(Number(paidReport.rows[0].paid_revenue) >= Number(placed.data.order.total), true);
   const detail = await session.request(`/admin/orders/${encodeURIComponent(orderNumber)}`);
@@ -323,6 +327,9 @@ test('owner status update persists history and deduplicates status notifications
   assert.equal(reports.status, 200);
   const reportData = await reports.json();
   assert.match(reportData.revenueDefinition, /paid, non-demo/i);
+  assert.ok(reportData.daily.every(row => ['EGP','USD'].includes(row.currencyCode)));
+  assert.ok(reportData.weekly.every(row => ['EGP','USD'].includes(row.currencyCode)));
+  assert.ok(reportData.monthly.every(row => ['EGP','USD'].includes(row.currencyCode)));
   assert.ok(Array.isArray(reportData.daily) && Array.isArray(reportData.weekly) && Array.isArray(reportData.monthly));
   const invalidRange = await session.request('/admin/reports?from=not-a-date');
   assert.equal(invalidRange.status, 400);

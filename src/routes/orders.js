@@ -30,7 +30,7 @@ function publicOrder(order, items, history, trackingToken) {
   if (order.order_status === 'cancelled') timeline.push({ key:'cancelled', label:'Cancelled', description:'This order was cancelled', timestamp: history.find(item => item.new_status === 'cancelled')?.created_at || null, completed:true, current:true });
   const terminalIndex = sequence.indexOf(order.order_status === 'completed' && order.fulfillment === 'delivery' ? 'delivered' : order.order_status);
   return {
-    orderNumber: order.order_number, fulfillment: order.fulfillment, orderStatus: order.order_status, paymentStatus: order.payment_status,
+    orderNumber: order.order_number, currencyCode: order.currency_code || 'EGP', fulfillment: order.fulfillment, orderStatus: order.order_status, paymentStatus: order.payment_status,
     fullName: order.customer_name, phone: order.customer_phone, email: order.customer_email,
     address: order.delivery_address || '', instructions: order.delivery_instructions, pickupTime: order.pickup_time,
     pickupLocation: order.fulfillment === 'pickup' ? 'Khanfem · Nasr City, Cairo' : '',

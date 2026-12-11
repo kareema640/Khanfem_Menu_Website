@@ -3,7 +3,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const byId = Object.fromEntries(products.map(p => [p.id, p]));
   const catLabel = Object.fromEntries(categories.map(c => [c.id, c.label]));
-  const price = p => currency + p.price;
+  const price = p => `${currency} ${p.price}`;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const isDrink = p => p.category === 'hot-drinks' || p.category === 'cold-drinks';
   const productUrl = p => 'product.html?id=' + encodeURIComponent(p.id);
@@ -16,11 +16,12 @@
   const CART_KEY = 'kehnfan_cart_v1';
   const PREFS_KEY = 'kehnfan_order_prefs_v1';
   const FAV_KEY = 'kehnfan_favorites_v1';
-  const DELIVERY_FEE = 5;
+  const DELIVERY_FEE = 30;
+  const ADDON_PRICES = { bacon:35, avocado:30, hashbrown:25, nutella:25, strawberries:35, icecream:30, espresso:25, oatmilk:25, syrup:15 };
 
   const fmtMoney = n => {
     const val = Number(n || 0);
-    return Number.isInteger(val) ? currency + val : currency + Number(val.toFixed(2));
+    return `${currency} ${Number.isInteger(val) ? val : Number(val.toFixed(2))}`;
   };
 
   function makeItemKey(id, size, addons) {
@@ -32,11 +33,11 @@
     if (!raw || !byId[raw.id] || !(Number(raw.qty) > 0)) return null;
     const product = byId[raw.id];
     const size = raw.size === 'Large' ? 'Large' : 'Regular';
-    const sizeDelta = size === 'Large' ? 2 : 0;
+    const sizeDelta = size === 'Large' ? 15 : 0;
     const addons = Array.isArray(raw.addons)
       ? raw.addons
-          .filter(a => a && a.id && a.label && Number(a.price) >= 0)
-          .map(a => ({ id: String(a.id), label: String(a.label), price: Number(a.price) }))
+          .filter(a => a && Object.hasOwn(ADDON_PRICES, String(a.id)) && a.label)
+          .map(a => ({ id: String(a.id), label: String(a.label), price: ADDON_PRICES[String(a.id)] }))
       : [];
     const addonsDelta = addons.reduce((s, a) => s + a.price, 0);
     const qty = Math.floor(Number(raw.qty));
@@ -118,9 +119,9 @@
     }
     if (clean === 'SAVE5') {
       if (subtotal < 20) {
-        return { valid: false, code: '', discount: 0, waivedFee: false, message: 'SAVE5 requires a subtotal of $20 or more.' };
+        return { valid: false, code: '', discount: 0, waivedFee: false, message: 'SAVE5 requires a subtotal of EGP 20 or more.' };
       }
-      return { valid: true, code: clean, discount: 5, waivedFee: false, message: 'SAVE5 applied · $5 off' };
+      return { valid: true, code: clean, discount: 5, waivedFee: false, message: 'SAVE5 applied · EGP 5 off' };
     }
     return { valid: false, code: '', discount: 0, waivedFee: false, message: 'Invalid code. Try KHANFEM10, MORNING15, or FREEDEL.' };
   }
@@ -199,7 +200,7 @@
     const amount = Math.max(1, Math.floor(Number(qty) || 1));
     if (!p) return;
     const size = opts.size === 'Large' ? 'Large' : 'Regular';
-    const sizeDelta = size === 'Large' ? 2 : 0;
+    const sizeDelta = size === 'Large' ? 15 : 0;
     const addons = Array.isArray(opts.addons) ? opts.addons : [];
     const key = makeItemKey(id, size, addons);
 

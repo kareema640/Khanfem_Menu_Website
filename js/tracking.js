@@ -10,11 +10,7 @@
   const ORDERS_MAP_KEY = 'kehnfan_orders_v1';
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const fmtMoney = n => {
-    if (CART) return CART.fmtMoney(n);
-    const val = Number(n || 0);
-    return Number.isInteger(val) ? currency + val : currency + Number(val.toFixed(2));
-  };
+  const fmtMoney = (n, code = currency.trim()) => code === 'USD' ? `$${Number(n || 0).toFixed(2)}` : `${code} ${Number(n || 0).toFixed(2)}`;
 
   let currentOrder = null;
   let pollTimer = null;
@@ -285,7 +281,7 @@
       </div>
 
       <div class="ord-trk-summary-strip">
-        <span>${itemCount} ${itemCount === 1 ? 'item' : 'items'} &middot; Total <strong>${fmtMoney(order.total)}</strong> &middot; ${esc(formatPaymentLabel(order.payment))}</span>
+        <span>${itemCount} ${itemCount === 1 ? 'item' : 'items'} &middot; Total <strong>${fmtMoney(order.total, order.currencyCode)}</strong> &middot; ${esc(formatPaymentLabel(order.payment))}</span>
       </div>
       <section class="ord-trk-notifications" id="trkNotifications" aria-live="polite"><h2>Order updates</h2><p>Loading updates…</p></section>
 

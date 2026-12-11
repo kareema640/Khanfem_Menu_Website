@@ -43,7 +43,7 @@ router.get('/account', requireUser, async (req, res) => {
 });
 
 router.get('/account/orders', requireUser, async (req, res) => {
-  const result = await query(`SELECT o.id,o.order_number AS "orderNumber",o.fulfillment,o.order_status AS status,o.payment_status AS "paymentStatus",o.total_amount::float8 AS total,o.created_at AS "createdAt",o.estimated_arrival_at AS "estimatedArrivalAt",o.pickup_time AS "pickupTime",
+  const result = await query(`SELECT o.id,o.order_number AS "orderNumber",o.fulfillment,o.order_status AS status,o.payment_status AS "paymentStatus",o.currency_code AS "currencyCode",o.total_amount::float8 AS total,o.created_at AS "createdAt",o.estimated_arrival_at AS "estimatedArrivalAt",o.pickup_time AS "pickupTime",
       (SELECT COALESCE(sum(i.quantity),0)::int FROM order_items i WHERE i.order_id=o.id) AS "itemQty",
       (SELECT i.product_name_snapshot FROM order_items i WHERE i.order_id=o.id ORDER BY i.created_at LIMIT 1) AS "firstItem"
     FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100`, [req.session.user.id]);
