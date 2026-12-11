@@ -6,8 +6,8 @@
 
   const AUTH = window.KEHNFAN_AUTH;
   const CART = window.KEHNFAN_CART;
-  const currency = window.MENU.currency || '$';
-  const money = value => CART ? CART.fmtMoney(value) : `${currency}${Number(value || 0).toFixed(2)}`;
+  const currency = window.MENU.currency || 'EGP';
+  const money = (value, code = currency) => code === 'USD' ? `$${Number(value || 0).toFixed(2)}` : `${code} ${Number(value || 0).toFixed(2)}`;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
   const LABELS = {
@@ -86,7 +86,7 @@
         <p class="account-card__meta">${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}${order.pickupTime ? ` &middot; ${esc(order.pickupTime)}` : ''} &middot; ${Number(order.itemQty || 0)} ${Number(order.itemQty || 0) === 1 ? 'item' : 'items'}</p>
         <p class="account-card__items">${esc(order.firstItem || 'Menu items')}${Number(order.itemQty || 0) > 1 ? ' <span>and more</span>' : ''}</p>
         <div class="account-card__foot">
-          <span class="account-card__total">Total <strong>${money(order.total)}</strong> &middot; Payment ${esc(order.paymentStatus)}</span>
+          <span class="account-card__total">Total <strong>${money(order.total, order.currencyCode)}</strong> &middot; Payment ${esc(order.paymentStatus)}</span>
           <div class="account-card__actions">
             <a class="btn btn--olive" href="tracking.html?order=${encodeURIComponent(order.orderNumber)}">Track order &rarr;</a>
           </div>

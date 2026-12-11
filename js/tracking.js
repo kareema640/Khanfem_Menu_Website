@@ -10,14 +10,11 @@
   const ORDERS_MAP_KEY = 'kehnfan_orders_v1';
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const fmtMoney = n => {
-    if (CART) return CART.fmtMoney(n);
-    const val = Number(n || 0);
-    return Number.isInteger(val) ? currency + val : currency + Number(val.toFixed(2));
-  };
+  const fmtMoney = (n, code = currency.trim()) => code === 'USD' ? `$${Number(n || 0).toFixed(2)}` : `${code} ${Number(n || 0).toFixed(2)}`;
 
   let currentOrder = null;
   let pollTimer = null;
+  let pollInProgress = false;
   const mapState = { key: '' };
 
   function formatClock(iso) {
@@ -175,6 +172,20 @@
     </ol>`;
   }
 
+  function isTerminalOrder(order) {
+    return Boolean(order && (order.orderStatus === 'cancelled' || order.orderStatus === 'completed'
+      || (order.fulfillment !== 'pickup' && order.orderStatus === 'delivered')));
+  }
+
+  function updateConnectionStatus(message) {
+    const target = document.getElementById('trkConnectionStatus');
+    if (target) target.textContent = message;
+  }
+
+  function connectedMessage() {
+    return `Live updates connected · Checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`;
+  }
+
   function renderTracking(order) {
     const prevOrderNumber = currentOrder ? currentOrder.orderNumber : '';
     currentOrder = order;
@@ -187,6 +198,7 @@
     const headerMeta = isDelivery
       ? `ORDER #${order.orderNumber} &middot; ${headerState}`
       : `ORDER #${order.orderNumber} &middot; PICKUP ${order.pickupTime || 'SOON'}`;
+    const currentStatusLabel = tracking.statusLabel || String(order.orderStatus || 'pending').replaceAll('_', ' ');
     const itemCount = (order.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0);
 
     document.title = `Track Order #${order.orderNumber} – Khanfem`;
@@ -198,6 +210,10 @@
       existingHeaderMeta.innerHTML = headerMeta;
       existingTimeline.innerHTML = renderTimeline(tracking, order);
       if (document.getElementById('deliveryMap')) renderMapFoot(order);
+      const currentStatus = document.getElementById('trkCurrentStatus');
+      if (currentStatus) currentStatus.textContent = `Current status: ${currentStatusLabel}`;
+      updateConnectionStatus(isTerminalOrder(order) ? `Final status · ${tracking.statusLabel || order.orderStatus}` : connectedMessage());
+      loadOrderNotifications(order.orderNumber);
       return;
     }
 
@@ -249,8 +265,10 @@
         <div>
           <h1 class="ord-trk-title">Track your <em>order</em></h1>
           <p class="eyebrow ord-trk-sub" id="trkHeaderMeta">${headerMeta}</p>
+          <p class="ord-trk-current-status" id="trkCurrentStatus">Current status: ${esc(currentStatusLabel)}</p>
+          <p class="ord-trk-connection" id="trkConnectionStatus" role="status" aria-live="polite">${esc(connectedMessage())}</p>
         </div>
-        <a class="ord-trk-receipt-link" href="confirmation.html?order=${encodeURIComponent(order.orderNumber)}">View Order Receipt &rarr;</a>
+        <a class="ord-trk-receipt-link" href="confirmation.html?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(new URLSearchParams(window.location.search).get('token') || '')}">View Order Receipt &rarr;</a>
       </div>
 
       <div class="ord-trk-grid">
@@ -263,7 +281,7 @@
       </div>
 
       <div class="ord-trk-summary-strip">
-        <span>${itemCount} ${itemCount === 1 ? 'item' : 'items'} &middot; Total <strong>${fmtMoney(order.total)}</strong> &middot; ${esc(formatPaymentLabel(order.payment))}</span>
+        <span>${itemCount} ${itemCount === 1 ? 'item' : 'items'} &middot; Total <strong>${fmtMoney(order.total, order.currencyCode)}</strong> &middot; ${esc(formatPaymentLabel(order.payment))}</span>
       </div>
       <section class="ord-trk-notifications" id="trkNotifications" aria-live="polite"><h2>Order updates</h2><p>Loading updates…</p></section>
 
@@ -315,32 +333,48 @@
       const res = await fetchTrackedOrder(orderNumber);
       if (!res) {
         renderMissingOrder('Please sign in to track this order.');
+        clearInterval(pollTimer);
         return null;
       }
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data && data.order) {
-          renderTracking(data.order);
-          loadOrderNotifications(data.order.orderNumber);
-          return data.order;
-        }
+      if (res.status === 404) {
+        updateConnectionStatus('This secure tracking link could not be validated. Check the order number and tracking link.');
+        clearInterval(pollTimer);
+        return null;
       }
       if (res.status === 401) {
         renderMissingOrder('Please sign in to track this order.');
+        clearInterval(pollTimer);
         return null;
       }
-    } catch {}
-    renderMissingOrder('Unable to load the live order status. Please try again.');
-    return null;
+      if (!res.ok) {
+        updateConnectionStatus('Connection issue · Showing the last saved status and retrying…');
+        return null;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!data.order) {
+        updateConnectionStatus('The tracking service returned an invalid response. Retrying…');
+        return null;
+      }
+      renderTracking(data.order);
+      updateConnectionStatus(isTerminalOrder(data.order) ? `Final status · ${data.order.tracking?.statusLabel || data.order.orderStatus}` : connectedMessage());
+      await loadOrderNotifications(data.order.orderNumber);
+      return data.order;
+    } catch {
+      updateConnectionStatus('Connection issue · Showing the last saved status and retrying…');
+      return null;
+    }
   }
 
   function startPolling(orderNumber) {
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
-      const updated = await refreshOrder(orderNumber);
-      const finished = updated && ['delivered', 'completed', 'cancelled'].includes(updated.orderStatus);
-      if (finished) {
-        clearInterval(pollTimer);
+      if (pollInProgress) return;
+      pollInProgress = true;
+      try {
+        const updated = await refreshOrder(orderNumber);
+        if (isTerminalOrder(updated)) clearInterval(pollTimer);
+      } finally {
+        pollInProgress = false;
       }
     }, 10000);
   }
@@ -372,9 +406,9 @@
         const data = await res.json().catch(() => ({}));
         if (data && data.order) {
           renderTracking(data.order);
-          if (!['delivered', 'completed', 'cancelled'].includes(data.order.orderStatus)) {
-            startPolling(data.order.orderNumber);
-          }
+          await loadOrderNotifications(data.order.orderNumber);
+          if (isTerminalOrder(data.order)) updateConnectionStatus(`Final status · ${data.order.tracking?.statusLabel || data.order.orderStatus}`);
+          else startPolling(data.order.orderNumber);
           return;
         }
       }

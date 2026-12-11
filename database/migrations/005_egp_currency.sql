@@ -1,0 +1,73 @@
+BEGIN;
+ALTER TABLE products ALTER COLUMN currency_code SET DEFAULT 'EGP';
+ALTER TABLE restaurant_settings ALTER COLUMN currency_code SET DEFAULT 'EGP';
+ALTER TABLE orders ALTER COLUMN currency_code SET DEFAULT 'EGP';
+ALTER TABLE payments ALTER COLUMN currency_code SET DEFAULT 'EGP';
+UPDATE products SET price=155, currency_code='EGP', updated_at=now() WHERE legacy_id='turkey-cheese-melt-sandwich';
+UPDATE products SET price=125, currency_code='EGP', updated_at=now() WHERE legacy_id='grilled-ham-cheese-sandwich';
+UPDATE products SET price=145, currency_code='EGP', updated_at=now() WHERE legacy_id='bacon-greens-toast-sandwich';
+UPDATE products SET price=165, currency_code='EGP', updated_at=now() WHERE legacy_id='egg-turkey-sandwich';
+UPDATE products SET price=185, currency_code='EGP', updated_at=now() WHERE legacy_id='grilled-roast-beef-sandwich';
+UPDATE products SET price=115, currency_code='EGP', updated_at=now() WHERE legacy_id='breakfast-grilled-cheese-sandwich';
+UPDATE products SET price=145, currency_code='EGP', updated_at=now() WHERE legacy_id='scrambled-egg-bacon-croissant';
+UPDATE products SET price=150, currency_code='EGP', updated_at=now() WHERE legacy_id='stuffed-with-creamy-chicken-salad-croissant';
+UPDATE products SET price=130, currency_code='EGP', updated_at=now() WHERE legacy_id='warm-ham-cheese-croissant';
+UPDATE products SET price=220, currency_code='EGP', updated_at=now() WHERE legacy_id='smoked-salmon-cream-cheese-avocado-croissant';
+UPDATE products SET price=145, currency_code='EGP', updated_at=now() WHERE legacy_id='ham-egg-cheese-croissant';
+UPDATE products SET price=135, currency_code='EGP', updated_at=now() WHERE legacy_id='cheese-sausage-croissant';
+UPDATE products SET price=85, currency_code='EGP', updated_at=now() WHERE legacy_id='almond-croissant';
+UPDATE products SET price=110, currency_code='EGP', updated_at=now() WHERE legacy_id='strawberry-nutella-cream-croissant';
+UPDATE products SET price=110, currency_code='EGP', updated_at=now() WHERE legacy_id='creamy-berry-croissant';
+UPDATE products SET price=75, currency_code='EGP', updated_at=now() WHERE legacy_id='oreo-croissant';
+UPDATE products SET price=105, currency_code='EGP', updated_at=now() WHERE legacy_id='pistachio-croissant';
+UPDATE products SET price=120, currency_code='EGP', updated_at=now() WHERE legacy_id='crispy-croissant-ice-cream';
+UPDATE products SET price=125, currency_code='EGP', updated_at=now() WHERE legacy_id='white-chocolate-pistachio-rose-croissant';
+UPDATE products SET price=65, currency_code='EGP', updated_at=now() WHERE legacy_id='buttery-molten-croissant';
+UPDATE products SET price=75, currency_code='EGP', updated_at=now() WHERE legacy_id='chocolate-croissant';
+UPDATE products SET price=105, currency_code='EGP', updated_at=now() WHERE legacy_id='banoffee-croissant';
+UPDATE products SET price=80, currency_code='EGP', updated_at=now() WHERE legacy_id='chocolate-banana-croissant';
+UPDATE products SET price=110, currency_code='EGP', updated_at=now() WHERE legacy_id='blueberry-cheesecake-croissant';
+UPDATE products SET price=85, currency_code='EGP', updated_at=now() WHERE legacy_id='cappuccino';
+UPDATE products SET price=90, currency_code='EGP', updated_at=now() WHERE legacy_id='latte';
+UPDATE products SET price=65, currency_code='EGP', updated_at=now() WHERE legacy_id='americano';
+UPDATE products SET price=55, currency_code='EGP', updated_at=now() WHERE legacy_id='turkish-coffee';
+UPDATE products SET price=90, currency_code='EGP', updated_at=now() WHERE legacy_id='hot-chocolate';
+UPDATE products SET price=55, currency_code='EGP', updated_at=now() WHERE legacy_id='espresso';
+UPDATE products SET price=35, currency_code='EGP', updated_at=now() WHERE legacy_id='tea';
+UPDATE products SET price=45, currency_code='EGP', updated_at=now() WHERE legacy_id='green-tea';
+UPDATE products SET price=110, currency_code='EGP', updated_at=now() WHERE legacy_id='salted-caramel-frappe';
+UPDATE products SET price=105, currency_code='EGP', updated_at=now() WHERE legacy_id='iced-mocha-latte';
+UPDATE products SET price=105, currency_code='EGP', updated_at=now() WHERE legacy_id='iced-spanish-latte';
+UPDATE products SET price=70, currency_code='EGP', updated_at=now() WHERE legacy_id='iced-americano';
+UPDATE products SET price=125, currency_code='EGP', updated_at=now() WHERE legacy_id='iced-matcha-latte';
+UPDATE products SET price=90, currency_code='EGP', updated_at=now() WHERE legacy_id='pineapple-juice';
+UPDATE products SET price=100, currency_code='EGP', updated_at=now() WHERE legacy_id='mango-juice';
+UPDATE products SET price=130, currency_code='EGP', updated_at=now() WHERE legacy_id='blueberry-juice';
+UPDATE products SET price=65, currency_code='EGP', updated_at=now() WHERE legacy_id='mint-lemon-juice';
+UPDATE products SET price=75, currency_code='EGP', updated_at=now() WHERE legacy_id='orange-juice';
+UPDATE products SET price=90, currency_code='EGP', updated_at=now() WHERE legacy_id='iced-pink-mojito';
+UPDATE products SET price=95, currency_code='EGP', updated_at=now() WHERE legacy_id='blue-passion-mojito';
+UPDATE products SET price=145, currency_code='EGP', updated_at=now() WHERE legacy_id='tiramisu';
+UPDATE products SET price=140, currency_code='EGP', updated_at=now() WHERE legacy_id='nutella-cake';
+UPDATE products SET price=155, currency_code='EGP', updated_at=now() WHERE legacy_id='molten-cake';
+UPDATE products SET price=105, currency_code='EGP', updated_at=now() WHERE legacy_id='brownies';
+UPDATE products SET price=150, currency_code='EGP', updated_at=now() WHERE legacy_id='cheese-cake';
+UPDATE products SET price=145, currency_code='EGP', updated_at=now() WHERE legacy_id='red-velvet';
+UPDATE products SET price=175, currency_code='EGP', updated_at=now() WHERE legacy_id='ferrero-rocher-cake';
+UPDATE products SET price=150, currency_code='EGP', updated_at=now() WHERE legacy_id='waffles';
+UPDATE products SET price=75, currency_code='EGP', updated_at=now() WHERE legacy_id='cookies';
+UPDATE products SET price=135, currency_code='EGP', updated_at=now() WHERE legacy_id='mini-pancakes';
+UPDATE products SET price=95, currency_code='EGP', updated_at=now() WHERE legacy_id='cinnamon-roll';
+UPDATE products SET price=110, currency_code='EGP', updated_at=now() WHERE legacy_id='apple-pie-tart';
+UPDATE restaurant_settings SET currency_code='EGP',delivery_fee=30,pickup_fee=0,large_size_surcharge=15,updated_at=now() WHERE id=1;
+UPDATE addons SET price=CASE id WHEN 'bacon' THEN 35 WHEN 'avocado' THEN 30 WHEN 'hashbrown' THEN 25 WHEN 'nutella' THEN 25 WHEN 'strawberries' THEN 35 WHEN 'icecream' THEN 30 WHEN 'espresso' THEN 25 WHEN 'oatmilk' THEN 25 WHEN 'syrup' THEN 15 ELSE price END;
+UPDATE promotions SET discount_value=50,minimum_subtotal=200,description='EGP 50 off eligible subtotal' WHERE code='SAVE5';
+DROP VIEW reporting_daily_sales;
+CREATE VIEW reporting_daily_sales AS
+SELECT o.created_at::date AS day,o.currency_code,
+ count(*) FILTER (WHERE NOT o.is_demo AND o.order_status<>'cancelled')::integer AS placed_orders,
+ count(*) FILTER (WHERE NOT o.is_demo AND o.order_status<>'cancelled' AND o.payment_status='paid')::integer AS paid_orders,
+ COALESCE(sum(o.total_amount) FILTER (WHERE NOT o.is_demo AND o.order_status<>'cancelled' AND o.payment_status='paid'),0)::numeric(14,2) AS paid_revenue,
+ COALESCE(sum(o.total_amount) FILTER (WHERE NOT o.is_demo AND o.order_status<>'cancelled' AND o.payment_status='pending'),0)::numeric(14,2) AS pending_cash_value
+FROM orders o GROUP BY o.created_at::date,o.currency_code;
+COMMIT;

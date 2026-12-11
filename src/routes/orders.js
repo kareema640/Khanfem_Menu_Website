@@ -19,15 +19,18 @@ const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 function publicOrder(order, items, history, trackingToken) {
   const sequence = order.fulfillment === 'pickup'
     ? ['pending','confirmed','preparing','ready_for_pickup','completed']
-    : ['pending','confirmed','preparing','out_for_delivery','delivered','completed'];
-  const labelMap = { pending:'Order Received', confirmed:'Confirmed', preparing:'Being Prepared', ready_for_pickup:'Ready for Pickup', out_for_delivery:'On the Way', delivered:'Delivered', completed:'Completed', cancelled:'Cancelled' };
+    : ['pending','confirmed','preparing','out_for_delivery','delivered'];
+  const labelMap = { pending:'Order Received', confirmed:'Confirmed', preparing:'Being Prepared', ready_for_pickup:'Ready for Pickup', out_for_delivery:'Out for Delivery', delivered:'Delivered', completed:order.fulfillment === 'pickup' ? 'Picked Up' : 'Delivered', cancelled:'Cancelled' };
   const timeline = sequence.map(status => {
-    const event = history.find(item => item.new_status === status);
-    return { key: status, label: labelMap[status], description: status === 'preparing' ? 'Fresh from our kitchen' : labelMap[status], timestamp: event?.created_at || null, completed: Boolean(event), current: order.order_status === status };
+    const event = history.find(item => item.new_status === status)
+      || (status === 'delivered' && order.order_status === 'completed' ? history.find(item => item.new_status === 'completed') : null);
+    const current = order.order_status === status || (status === 'delivered' && order.fulfillment === 'delivery' && order.order_status === 'completed');
+    return { key: status, label: labelMap[status], description: status === 'preparing' ? 'Fresh from our kitchen' : labelMap[status], timestamp: event?.created_at || null, completed: Boolean(event) || current, current };
   });
   if (order.order_status === 'cancelled') timeline.push({ key:'cancelled', label:'Cancelled', description:'This order was cancelled', timestamp: history.find(item => item.new_status === 'cancelled')?.created_at || null, completed:true, current:true });
+  const terminalIndex = sequence.indexOf(order.order_status === 'completed' && order.fulfillment === 'delivery' ? 'delivered' : order.order_status);
   return {
-    orderNumber: order.order_number, fulfillment: order.fulfillment, orderStatus: order.order_status, paymentStatus: order.payment_status,
+    orderNumber: order.order_number, currencyCode: order.currency_code || 'EGP', fulfillment: order.fulfillment, orderStatus: order.order_status, paymentStatus: order.payment_status,
     fullName: order.customer_name, phone: order.customer_phone, email: order.customer_email,
     address: order.delivery_address || '', instructions: order.delivery_instructions, pickupTime: order.pickup_time,
     pickupLocation: order.fulfillment === 'pickup' ? 'Khanfem · Nasr City, Cairo' : '',
@@ -35,7 +38,7 @@ function publicOrder(order, items, history, trackingToken) {
     subtotal:Number(order.subtotal), promoCode:order.promo_code || '', discount:Number(order.discount_amount), fee:Number(order.delivery_fee), total:Number(order.total_amount),
     payment:{ method:order.payment_method }, etaMinMinutes:order.fulfillment==='delivery'?25:15, etaMaxMinutes:order.fulfillment==='delivery'?35:20,
     estimatedArrivalAt:order.estimated_arrival_at, createdAt:order.created_at,
-    tracking:{ status:order.order_status, statusLabel:labelMap[order.order_status], stageIndex:Math.max(0,sequence.indexOf(order.order_status)), timeline },
+    tracking:{ status:order.order_status, statusLabel:labelMap[order.order_status], stageIndex:Math.max(0,terminalIndex), timeline },
     ...(trackingToken ? { trackingToken } : {})
   };
 }

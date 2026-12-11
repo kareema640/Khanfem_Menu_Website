@@ -39,19 +39,19 @@
 
   const ADDONS_BY_GROUP = {
     savory: [
-      { id: 'bacon', label: 'Crispy turkey bacon', price: 2 },
-      { id: 'avocado', label: 'Avocado', price: 1.5 },
-      { id: 'hashbrown', label: 'Hash brown', price: 1 }
+      { id: 'bacon', label: 'Crispy turkey bacon', price: 35 },
+      { id: 'avocado', label: 'Avocado', price: 30 },
+      { id: 'hashbrown', label: 'Hash brown', price: 25 }
     ],
     sweet: [
-      { id: 'nutella', label: 'Extra Nutella drizzle', price: 1.5 },
-      { id: 'strawberries', label: 'Fresh strawberries', price: 2 },
-      { id: 'icecream', label: 'Vanilla ice cream scoop', price: 2.5 }
+      { id: 'nutella', label: 'Extra Nutella drizzle', price: 25 },
+      { id: 'strawberries', label: 'Fresh strawberries', price: 35 },
+      { id: 'icecream', label: 'Vanilla ice cream scoop', price: 30 }
     ],
     drink: [
-      { id: 'espresso', label: 'Extra espresso shot', price: 1.5 },
-      { id: 'oatmilk', label: 'Oat / Almond milk', price: 1 },
-      { id: 'syrup', label: 'Caramel / Vanilla syrup', price: 1 }
+      { id: 'espresso', label: 'Extra espresso shot', price: 25 },
+      { id: 'oatmilk', label: 'Oat / Almond milk', price: 25 },
+      { id: 'syrup', label: 'Caramel / Vanilla syrup', price: 15 }
     ]
   };
 
@@ -155,7 +155,7 @@
         <div class="ord-card__foot">
           <button type="button" class="ord-card__info" data-open-product="${esc(p.id)}">
             <h3>${esc(p.name)}</h3>
-            <span>${esc(currency)}${p.price}</span>
+            <span>${CART.fmtMoney(p.price)}</span>
           </button>
           <button type="button" class="ord-card__add${qtyInCart > 0 ? ' is-added' : ''}" data-quick-add="${esc(p.id)}" aria-label="Add ${esc(p.name)} to cart">
             ${qtyInCart > 0 ? '✓' : '+'}
@@ -166,7 +166,7 @@
   }
 
   function calcModalUnitTotal(p) {
-    const sizeDelta = modalState.size === 'Large' ? 2 : 0;
+    const sizeDelta = modalState.size === 'Large' ? 15 : 0;
     const availableAddons = getAddonsForProduct(p);
     let addonsDelta = 0;
     for (const a of availableAddons) {
@@ -201,7 +201,7 @@
           <p class="res-label">Size</p>
           <div class="prod-size-row" role="group" aria-label="Size selection">
             <button type="button" class="prod-size-pill${modalState.size === 'Regular' ? ' is-selected' : ''}" data-prod-size="Regular" aria-pressed="${modalState.size === 'Regular'}">Regular</button>
-            <button type="button" class="prod-size-pill${modalState.size === 'Large' ? ' is-selected' : ''}" data-prod-size="Large" aria-pressed="${modalState.size === 'Large'}">Large +${esc(currency)}2</button>
+            <button type="button" class="prod-size-pill${modalState.size === 'Large' ? ' is-selected' : ''}" data-prod-size="Large" aria-pressed="${modalState.size === 'Large'}">Large +${CART.fmtMoney(15)}</button>
           </div>
         </div>
 

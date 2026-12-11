@@ -42,7 +42,7 @@ async function seed() {
     }
 
     const featured = new Set(CATALOG.featured || []);
-    const currencyCode = CATALOG.currency === '$' ? 'USD' : 'USD';
+    const currencyCode = CATALOG.currency === 'EGP' ? 'EGP' : 'USD';
     for (const product of CATALOG.products) {
       const categoryId = categoryIds.get(product.category);
       if (!categoryId) throw new Error(`Unmapped product category ${product.category} (${product.id})`);
@@ -51,7 +51,7 @@ async function seed() {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          ON CONFLICT (legacy_id) DO UPDATE SET
            slug=EXCLUDED.slug, category_id=EXCLUDED.category_id, name=EXCLUDED.name,
-           description=EXCLUDED.description, image_path=EXCLUDED.image_path, updated_at=now()`,
+           description=EXCLUDED.description, price=EXCLUDED.price, currency_code=EXCLUDED.currency_code, is_featured=EXCLUDED.is_featured, image_path=EXCLUDED.image_path, updated_at=now()`,
         [product.id, product.id, categoryId, product.name, product.description || '', Number(product.price), currencyCode, product.image || null, featured.has(product.id)]
       );
     }

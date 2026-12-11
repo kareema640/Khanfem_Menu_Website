@@ -7,7 +7,7 @@
   const { products, currency } = window.MENU;
   const byId = Object.fromEntries(products.map(p => [p.id, p]));
   const CART_KEY = 'kehnfan_cart_v1';
-  const DELIVERY_FEE = 5;
+  const DELIVERY_FEE = 30;
   const PICKUP_FEE = 0;
   const PICKUP_TIMES = ['ASAP · 15 min', '9:15', '9:30', '9:45'];
 
@@ -16,7 +16,7 @@
     { id: 'cash-pickup', title: 'Cash on Pickup', description: 'Pay at the counter when you collect.', icon: '🏪', fulfillment: 'pickup', group: 'cash' }
   ];
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const fmtMoney = n => CART ? CART.fmtMoney(n) : (currency + n);
+  const fmtMoney = (n, code = currency.trim()) => code === 'USD' ? `$${Number(n || 0).toFixed(2)}` : `${code} ${Number(n || 0).toFixed(2)}`;
 
   function getCartItems() {
     if (CART) {
@@ -357,7 +357,7 @@
         <div class="res-actions-row">
           <button type="button" class="btn res-btn-outline" id="chkBackToPayOptions">&larr; Back</button>
           <button type="submit" class="btn btn--olive res-btn-primary" ${state.submitting ? 'disabled' : ''}>
-            ${state.submitting ? 'Processing...' : `Pay ${esc(currency)}${total}`}
+            ${state.submitting ? 'Processing...' : `Pay ${esc(currency)} ${total}`}
           </button>
         </div>
       </form>
@@ -397,7 +397,7 @@
       <div class="res-actions-row">
         <button type="button" class="btn res-btn-outline" id="chkBackToDetails">&larr; Back</button>
         <button type="button" class="btn btn--olive res-btn-primary" id="chkPlaceOrder" ${state.submitting ? 'disabled' : ''}>
-          ${state.submitting ? 'Placing Order...' : `Place Order &middot; ${esc(currency)}${total}`}
+          ${state.submitting ? 'Placing Order...' : `Place Order &middot; ${esc(currency)} ${total}`}
         </button>
       </div>
     </div>`;
@@ -456,17 +456,17 @@
           const extraStr = extras.length ? ` (${extras.join(', ')})` : '';
           return `<div class="res-ticket__row">
             <span>${i.qty} &times; ${esc(i.name)}${esc(extraStr)}</span>
-            <strong>${fmtMoney(i.lineTotal)}</strong>
+            <strong>${fmtMoney(i.lineTotal, order.currencyCode)}</strong>
           </div>`;
         }).join('')}
         ${order.discount > 0 ? `<div class="res-ticket__row">
           <span>Promo (${esc(order.promoCode)})</span>
-          <strong>−${fmtMoney(order.discount)}</strong>
+          <strong>−${fmtMoney(order.discount, order.currencyCode)}</strong>
         </div>` : ''}
         <div class="res-ticket__divider"></div>
         <div class="res-ticket__row">
           <span>Total paid</span>
-          <strong>${fmtMoney(order.total)}</strong>
+          <strong>${fmtMoney(order.total, order.currencyCode)}</strong>
         </div>
       </div>
 

@@ -40,7 +40,7 @@ async function catalogData() {
     featured,
     featuredIsFallback: isFallback,
     featuredLabel: isFallback ? 'Featured picks · fallback until real orders are placed' : 'Best sellers · based on placed orders',
-    currency: '$'
+    currency: 'EGP'
   };
 }
 

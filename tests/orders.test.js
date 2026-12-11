@@ -37,6 +37,8 @@ after(async () => {
   await closePool();
 });
 const goodProduct = () => catalog.products.find(item => item.available);
+let testClientAddress = 1;
+const nextTestClientAddress = () => `198.51.100.${testClientAddress++}`;
 const orderBody = (overrides = {}) => ({
   items: [{ id: goodProduct().id, qty: 2, size: 'Regular', addons: [] }],
   fulfillment: 'delivery', fullName: 'Integration Test', phone: '01000000000',
@@ -48,16 +50,21 @@ async function postOrder(body, key) {
   const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': key };
   if (customerSession) headers.Cookie = customerSession.cookie;
   const response = await fetch(`${baseUrl}/orders`, {
-    method: 'POST', headers,
+    method: 'POST', headers: { ...headers, 'X-Forwarded-For': nextTestClientAddress() },
     body: JSON.stringify(body)
   });
+  return { response, data: await response.json() };
+}
+
+async function getTrackedOrder(orderNumber, token) {
+  const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`);
   return { response, data: await response.json() };
 }
 
 test('guests are required to sign in before placing an order', async () => {
   const before = await query('SELECT count(*)::int AS n FROM orders');
   const response = await fetch(`${baseUrl}/orders`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': uniqueKey() },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': uniqueKey(), 'X-Forwarded-For': nextTestClientAddress() },
     body: JSON.stringify(orderBody())
   });
   assert.equal(response.status, 401);
@@ -68,6 +75,8 @@ test('guests are required to sign in before placing an order', async () => {
 test('catalog and categories are returned from the seeded database', () => {
   assert.ok(catalog.products.length >= 56);
   assert.ok(catalog.categories.some(item => item.id === 'sandwiches'));
+  assert.equal(catalog.currency, 'EGP');
+  assert.ok(catalog.products.every(item => item.currencyCode === 'EGP' && item.price >= 35 && item.price <= 220));
   assert.equal(catalog.products.find(item => item.id === goodProduct().id).price, goodProduct().price);
 });
 
@@ -77,6 +86,8 @@ test('valid checkout persists database-priced order/item snapshots and retrieves
   assert.equal(response.status, 201);
   assert.ok(data.order.orderNumber);
   assert.ok(data.trackingToken);
+  assert.equal(data.order.currencyCode, 'EGP');
+  assert.equal(data.order.fee, 30);
   assert.equal(data.order.items[0].unitPrice, product.price);
   assert.equal(data.order.subtotal, Math.round(product.price * 2 * 100) / 100);
   assert.equal(data.order.total, data.order.subtotal + data.order.fee - data.order.discount);
@@ -177,7 +188,7 @@ async function createAccount(role) {
 }
 
 async function loginAccount(account) {
-  const response = await fetch(`${baseUrl}/auth/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:account.email,password:account.password}) });
+  const response = await fetch(`${baseUrl}/auth/login`, { method:'POST', headers:{'Content-Type':'application/json','X-Forwarded-For':nextTestClientAddress()}, body:JSON.stringify({email:account.email,password:account.password}) });
   assert.equal(response.status, 200);
   const cookie = response.headers.get('set-cookie')?.split(';', 1)[0];
   assert.ok(cookie, 'login should issue a session cookie');
@@ -306,7 +317,7 @@ test('owner status update persists history and deduplicates status notifications
   assert.ok((await guestNotifications.json()).notifications.some(item => item.type === 'order_status' && item.title === 'Order confirmed'));
   const payment = await session.request(`/admin/orders/${encodeURIComponent(orderNumber)}/payment`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'paid'})});
   assert.equal(payment.status, 200);
-  const paidReport = await query(`SELECT d.paid_orders,d.paid_revenue FROM reporting_daily_sales d WHERE d.day=(SELECT created_at::date FROM orders WHERE order_number=$1)`, [orderNumber]);
+  const paidReport = await query(`SELECT d.paid_orders,d.paid_revenue FROM reporting_daily_sales d WHERE d.day=(SELECT created_at::date FROM orders WHERE order_number=$1) AND d.currency_code=(SELECT currency_code FROM orders WHERE order_number=$1)`, [orderNumber]);
   assert.equal(Number(paidReport.rows[0].paid_orders) >= 1, true);
   assert.equal(Number(paidReport.rows[0].paid_revenue) >= Number(placed.data.order.total), true);
   const detail = await session.request(`/admin/orders/${encodeURIComponent(orderNumber)}`);
@@ -316,9 +327,103 @@ test('owner status update persists history and deduplicates status notifications
   assert.equal(reports.status, 200);
   const reportData = await reports.json();
   assert.match(reportData.revenueDefinition, /paid, non-demo/i);
+  assert.ok(reportData.daily.every(row => ['EGP','USD'].includes(row.currencyCode)));
+  assert.ok(reportData.weekly.every(row => ['EGP','USD'].includes(row.currencyCode)));
+  assert.ok(reportData.monthly.every(row => ['EGP','USD'].includes(row.currencyCode)));
   assert.ok(Array.isArray(reportData.daily) && Array.isArray(reportData.weekly) && Array.isArray(reportData.monthly));
   const invalidRange = await session.request('/admin/reports?from=not-a-date');
   assert.equal(invalidRange.status, 400);
+});
+
+test('delivery tracking follows persisted owner changes through Delivered and rejects invalid access/transitions', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const placed = await postOrder(orderBody(), uniqueKey());
+  assert.equal(placed.response.status, 201);
+  const { orderNumber } = placed.data.order;
+  const token = placed.data.trackingToken;
+  const initial = await getTrackedOrder(orderNumber, token);
+  assert.equal(initial.response.status, 200);
+  assert.equal(initial.data.order.orderStatus, 'pending');
+  assert.equal(initial.data.order.tracking.timeline[0].current, true);
+
+  const wrongOrder = await getTrackedOrder(`${orderNumber}-OTHER`, token);
+  assert.equal(wrongOrder.response.status, 404, 'a tracking token cannot be reused for another order number');
+  const invalidToken = await getTrackedOrder(orderNumber, 'invalid-token');
+  assert.equal(invalidToken.response.status, 404);
+
+  const customer = await loginAccount(await createAccount('customer'));
+  const customerUpdate = await customer.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'confirmed'})});
+  assert.equal(customerUpdate.status, 403);
+  const noSessionUpdate = await fetch(`${baseUrl}/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'confirmed'})});
+  assert.equal(noSessionUpdate.status, 401);
+
+  const skipped = await owner.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'preparing'})});
+  assert.equal(skipped.status, 409, 'pending cannot skip confirmation');
+  const wrongFulfillment = await owner.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'ready_for_pickup'})});
+  assert.equal(wrongFulfillment.status, 400, 'delivery orders cannot enter pickup-only Ready status');
+
+  for (const [status, expectedLabel] of [['confirmed','Confirmed'],['preparing','Being Prepared'],['out_for_delivery','Out for Delivery'],['delivered','Delivered']]) {
+    const update = await owner.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+    assert.equal(update.status, 200, `owner transition to ${status} should succeed`);
+    const tracked = await getTrackedOrder(orderNumber, token);
+    assert.equal(tracked.response.status, 200);
+    assert.equal(tracked.data.order.orderStatus, status);
+    assert.equal(tracked.data.order.tracking.statusLabel, expectedLabel);
+    const current = tracked.data.order.tracking.timeline.filter(step => step.current);
+    assert.equal(current.length, 1);
+    assert.equal(current[0].label, expectedLabel);
+    assert.ok(tracked.data.order.tracking.timeline.filter(step => step.completed).length >= 2);
+  }
+  const persisted = await query(`SELECT o.order_status,(SELECT count(*)::int FROM order_status_history h WHERE h.order_id=o.id) AS history_count,(SELECT count(*)::int FROM notifications n WHERE n.order_id=o.id AND n.notification_type='order_status') AS notification_count FROM orders o WHERE o.order_number=$1`, [orderNumber]);
+  assert.equal(persisted.rows[0].order_status, 'delivered');
+  assert.equal(persisted.rows[0].history_count, 5);
+  assert.equal(persisted.rows[0].notification_count, 4);
+});
+
+test('pickup tracking follows persisted owner changes through Ready for Pickup and Picked Up', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const placed = await postOrder(orderBody({fulfillment:'pickup',address:'',pickupTime:'ASAP · 15 min',paymentMethod:'cash-pickup'}), uniqueKey());
+  assert.equal(placed.response.status, 201);
+  const { orderNumber } = placed.data.order;
+  const token = placed.data.trackingToken;
+  for (const [status, expectedLabel] of [['confirmed','Confirmed'],['preparing','Being Prepared'],['ready_for_pickup','Ready for Pickup'],['completed','Picked Up']]) {
+    const update = await owner.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+    assert.equal(update.status, 200, `owner transition to ${status} should succeed`);
+    const tracked = await getTrackedOrder(orderNumber, token);
+    assert.equal(tracked.response.status, 200);
+    assert.equal(tracked.data.order.orderStatus, status);
+    assert.equal(tracked.data.order.tracking.statusLabel, expectedLabel);
+    const current = tracked.data.order.tracking.timeline.filter(step => step.current);
+    assert.equal(current.length, 1);
+    assert.equal(current[0].label, expectedLabel);
+  }
+  const tracked = await getTrackedOrder(orderNumber, token);
+  assert.deepEqual(tracked.data.order.tracking.timeline.map(step => step.label), ['Order Received','Confirmed','Being Prepared','Ready for Pickup','Picked Up']);
+  assert.ok(tracked.data.order.tracking.timeline.every(step => step.completed));
+  const persisted = await query(`SELECT o.order_status,(SELECT count(*)::int FROM order_status_history h WHERE h.order_id=o.id) AS history_count,(SELECT count(*)::int FROM notifications n WHERE n.order_id=o.id AND n.notification_type='order_status') AS notification_count FROM orders o WHERE o.order_number=$1`, [orderNumber]);
+  assert.equal(persisted.rows[0].order_status, 'completed');
+  assert.equal(persisted.rows[0].history_count, 5);
+  assert.equal(persisted.rows[0].notification_count, 4);
+});
+
+test('failed owner status API request rolls back database status, history, and notification writes', async () => {
+  const owner = await loginAccount(await createAccount('admin'));
+  const placed = await postOrder(orderBody(), uniqueKey());
+  assert.equal(placed.response.status, 201);
+  const orderNumber = placed.data.order.orderNumber;
+  await query(`CREATE OR REPLACE FUNCTION test_fail_order_status_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected status test failure'; END $$`);
+  await query(`CREATE TRIGGER test_fail_order_status_update BEFORE UPDATE OF order_status ON orders FOR EACH ROW EXECUTE FUNCTION test_fail_order_status_update()`);
+  try {
+    const failed = await owner.request(`/admin/orders/${encodeURIComponent(orderNumber)}/status`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'confirmed'})});
+    assert.equal(failed.status, 500);
+    const unchanged = await query(`SELECT o.order_status,(SELECT count(*)::int FROM order_status_history h WHERE h.order_id=o.id) AS history_count,(SELECT count(*)::int FROM notifications n WHERE n.order_id=o.id AND n.notification_type='order_status') AS notification_count FROM orders o WHERE o.order_number=$1`, [orderNumber]);
+    assert.equal(unchanged.rows[0].order_status, 'pending');
+    assert.equal(unchanged.rows[0].history_count, 1);
+    assert.equal(unchanged.rows[0].notification_count, 0);
+  } finally {
+    await query('DROP TRIGGER IF EXISTS test_fail_order_status_update ON orders');
+    await query('DROP FUNCTION IF EXISTS test_fail_order_status_update()');
+  }
 });
 
 test('reservation creation persists in PostgreSQL and enforces slot capacity', async () => {

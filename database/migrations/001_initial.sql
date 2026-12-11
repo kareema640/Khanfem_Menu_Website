@@ -33,7 +33,7 @@ CREATE TABLE products (
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   price NUMERIC(12,2) NOT NULL CHECK (price >= 0),
-  currency_code CHAR(3) NOT NULL DEFAULT 'USD',
+  currency_code CHAR(3) NOT NULL DEFAULT 'EGP',
   image_path TEXT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
@@ -67,10 +67,10 @@ CREATE TABLE promotions (
 CREATE TABLE restaurant_settings (
   id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   timezone TEXT NOT NULL DEFAULT 'Africa/Cairo',
-  currency_code CHAR(3) NOT NULL DEFAULT 'USD',
-  delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 5 CHECK (delivery_fee >= 0),
+  currency_code CHAR(3) NOT NULL DEFAULT 'EGP',
+  delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 30 CHECK (delivery_fee >= 0),
   pickup_fee NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (pickup_fee >= 0),
-  large_size_surcharge NUMERIC(12,2) NOT NULL DEFAULT 2 CHECK (large_size_surcharge >= 0),
+  large_size_surcharge NUMERIC(12,2) NOT NULL DEFAULT 15 CHECK (large_size_surcharge >= 0),
   reservation_slot_minutes INTEGER NOT NULL DEFAULT 30 CHECK (reservation_slot_minutes BETWEEN 15 AND 240),
   reservation_duration_minutes INTEGER NOT NULL DEFAULT 90 CHECK (reservation_duration_minutes BETWEEN 15 AND 480),
   max_reservations_per_slot INTEGER NOT NULL DEFAULT 2 CHECK (max_reservations_per_slot > 0),
@@ -107,7 +107,7 @@ CREATE TABLE orders (
   discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
   delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
   total_amount NUMERIC(12,2) NOT NULL CHECK (total_amount >= 0),
-  currency_code CHAR(3) NOT NULL DEFAULT 'USD',
+  currency_code CHAR(3) NOT NULL DEFAULT 'EGP',
   estimated_arrival_at TIMESTAMPTZ,
   delivery_location JSONB,
   courier_phone TEXT,
@@ -144,7 +144,7 @@ CREATE TABLE payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id UUID NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
   amount NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
-  currency_code CHAR(3) NOT NULL DEFAULT 'USD',
+  currency_code CHAR(3) NOT NULL DEFAULT 'EGP',
   payment_method TEXT NOT NULL CHECK (payment_method IN ('cash-delivery','cash-pickup','card','online')),
   payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending','paid','failed','refunded')),
   provider TEXT,
@@ -269,22 +269,22 @@ SELECT day, '08:00'::time, '12:00'::time, FALSE FROM generate_series(0,6) AS day
 ON CONFLICT (weekday) DO NOTHING;
 
 INSERT INTO addons (id,label,price,group_key,sort_order) VALUES
-('bacon','Crispy turkey bacon',2,'savory',1),
-('avocado','Avocado',1.5,'savory',2),
-('hashbrown','Hash brown',1,'savory',3),
-('nutella','Extra Nutella drizzle',1.5,'sweet',1),
-('strawberries','Fresh strawberries',2,'sweet',2),
-('icecream','Vanilla ice cream scoop',2.5,'sweet',3),
-('espresso','Extra espresso shot',1.5,'drink',1),
-('oatmilk','Oat / Almond milk',1,'drink',2),
-('syrup','Caramel / Vanilla syrup',1,'drink',3)
+('bacon','Crispy turkey bacon',35,'savory',1),
+('avocado','Avocado',30,'savory',2),
+('hashbrown','Hash brown',25,'savory',3),
+('nutella','Extra Nutella drizzle',25,'sweet',1),
+('strawberries','Fresh strawberries',35,'sweet',2),
+('icecream','Vanilla ice cream scoop',30,'sweet',3),
+('espresso','Extra espresso shot',25,'drink',1),
+('oatmilk','Oat / Almond milk',25,'drink',2),
+('syrup','Caramel / Vanilla syrup',15,'drink',3)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO promotions (code,description,discount_type,discount_value,minimum_subtotal) VALUES
 ('KHANFEM10','10% off subtotal','percent',10,0),
 ('MORNING15','15% off subtotal','percent',15,0),
 ('FREEDEL','Waive delivery fee','free_delivery',0,0),
-('SAVE5','$5 off eligible subtotal','fixed',5,20)
+('SAVE5','EGP 50 off eligible subtotal','fixed',50,200)
 ON CONFLICT (code) DO NOTHING;
 
 COMMIT;
