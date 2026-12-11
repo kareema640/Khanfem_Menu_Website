@@ -12,6 +12,7 @@ const {getPool,query}=require('./db/pool');
 const {router:catalogAuth}=require('./routes/catalog-auth');
 const {router:orders}=require('./routes/orders');
 const {router:reservationsReviews}=require('./routes/reservations-reviews');
+const {router:account}=require('./routes/account');
 const admin=require('./routes/admin');
 const {errorHandler}=require('./middleware/error-handler');
 const {AppError}=require('./utils/errors');
@@ -37,7 +38,7 @@ if(process.env.DATABASE_URL){
 app.use(session({name:'khanfem.sid',secret:sessionSecret,store:sessionStore,resave:false,saveUninitialized:false,rolling:true,cookie:{httpOnly:true,secure:cookieSecure,sameSite,maxAge:(Number(process.env.SESSION_MAX_AGE_DAYS)||7)*86400000,path:'/'}}));
 
 const limiter=options=>rateLimit({windowMs:options.windowMs||15*60_000,limit:options.limit||60,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many requests. Please try again shortly.',code:'RATE_LIMITED'}});
-const authLimiter=limiter({limit:10});
+const authLimiter=limiter({limit:30});
 const checkoutLimiter=limiter({windowMs:10*60_000,limit:15});
 const publicWriteLimiter=limiter({windowMs:10*60_000,limit:20});
 const api=express.Router();
@@ -45,8 +46,10 @@ api.use((req,res,next)=>{
   if(!['GET','HEAD','OPTIONS'].includes(req.method)){
     const origin=req.get('Origin');
     if(origin){
-      const expected=process.env.APP_ORIGIN?new URL(process.env.APP_ORIGIN).origin:`${req.protocol}://${req.get('host')}`;
-      if(origin!==expected) return next(new AppError(403,'Request origin is not allowed.','INVALID_ORIGIN'));
+      const allowedOrigins=(process.env.APP_ORIGIN||`${req.protocol}://${req.get('host')}`).split(',').map(value=>{
+        try{return new URL(value.trim()).origin;}catch{return '';}
+      }).filter(Boolean);
+      if(!allowedOrigins.includes(origin)) return next(new AppError(403,'Request origin is not allowed.','INVALID_ORIGIN'));
     }
   }
   next();
@@ -59,6 +62,7 @@ api.post('/reservations',publicWriteLimiter);
 api.post('/reviews',publicWriteLimiter);
 api.use(catalogAuth);
 api.use(orders);
+api.use(account);
 api.use(reservationsReviews);
 api.use(admin);
 api.get('/maps-config',(_req,res)=>res.json({mapsEnabled:Boolean(process.env.GOOGLE_MAPS_API_KEY),branch:{name:'Khanfem · Nasr City',address:'Nasr City, Cairo, Egypt',phone:'+201067182487',lat:30.0561,lng:31.3301}}));
@@ -96,6 +100,7 @@ app.use((req,res,next)=>{
   const segments=pathname.split('/').filter(Boolean);
   if(pathname==='/'||pageFiles.has(path.basename(pathname))) return next();
   if(segments.length&&publicDirectories.has(segments[0])) return next();
+  if(req.method==='GET'&&req.accepts('html')&&!pathname.startsWith('/api/')) return res.status(404).sendFile(path.join(root,'404.html'));
   return res.status(404).json({error:'Not found.',code:'NOT_FOUND'});
 });
 app.get('/',(_req,res)=>res.sendFile(path.join(root,'index.html')));

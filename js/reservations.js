@@ -610,15 +610,15 @@
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Kehnfan//Table Reservation//EN',
+      'PRODID:-//Khanfem//Table Reservation//EN',
       'BEGIN:VEVENT',
       `UID:${r.reservationNumber}@kehnfan`,
       `DTSTAMP:${fmtUtc(new Date())}`,
       `DTSTART:${fmtUtc(start)}`,
       `DTEND:${fmtUtc(end)}`,
-      `SUMMARY:Kehnfan Table Reservation (${r.reservationNumber})`,
+      `SUMMARY:Khanfem Table Reservation (${r.reservationNumber})`,
       `DESCRIPTION:${details}`,
-      'LOCATION:Kehnfan Cafe\\, Nasr City\\, Egypt',
+      'LOCATION:Khanfem Cafe\\, Nasr City\\, Egypt',
       'END:VEVENT',
       'END:VCALENDAR'
     ].join('\r\n');
@@ -627,7 +627,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `kehnfan-reservation-${r.reservationNumber}.ics`;
+    link.download = `khanfem-reservation-${r.reservationNumber}.ics`;
     document.body.appendChild(link);
     link.click();
     link.remove();

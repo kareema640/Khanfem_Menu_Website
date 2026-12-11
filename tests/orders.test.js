@@ -15,6 +15,7 @@ const { query, closePool } = require('../src/db/pool');
 let server;
 let baseUrl;
 let catalog;
+let customerSession;
 before(async () => {
   server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -22,6 +23,7 @@ before(async () => {
   const response = await fetch(`${baseUrl}/catalog`);
   assert.equal(response.status, 200);
   catalog = await response.json();
+  customerSession = await loginAccount(await createAccount('customer'));
 });
 after(async () => {
   await query(`DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE customer_email='integration@example.com' AND customer_name='Integration Test')`);
@@ -45,8 +47,10 @@ const orderBody = (overrides = {}) => ({
 });
 const uniqueKey = () => `integration-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 async function postOrder(body, key) {
+  const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': key };
+  if (customerSession) headers.Cookie = customerSession.cookie;
   const response = await fetch(`${baseUrl}/orders`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-Forwarded-For':nextTestClientAddress() },
+    method: 'POST', headers: { ...headers, 'X-Forwarded-For': nextTestClientAddress() },
     body: JSON.stringify(body)
   });
   return { response, data: await response.json() };
@@ -56,6 +60,17 @@ async function getTrackedOrder(orderNumber, token) {
   const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`);
   return { response, data: await response.json() };
 }
+
+test('guests are required to sign in before placing an order', async () => {
+  const before = await query('SELECT count(*)::int AS n FROM orders');
+  const response = await fetch(`${baseUrl}/orders`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': uniqueKey(), 'X-Forwarded-For': nextTestClientAddress() },
+    body: JSON.stringify(orderBody())
+  });
+  assert.equal(response.status, 401);
+  const after = await query('SELECT count(*)::int AS n FROM orders');
+  assert.equal(after.rows[0].n, before.rows[0].n);
+});
 
 test('catalog and categories are returned from the seeded database', () => {
   assert.ok(catalog.products.length >= 56);
@@ -181,6 +196,22 @@ test('authenticated customer receives 403 for owner-only management APIs', async
   const session = await loginAccount(customer);
   const response = await session.request('/admin/orders');
   assert.equal(response.status, 403);
+});
+
+test('customers can list and open only their own orders through account APIs', async () => {
+  const customer = await loginAccount(await createAccount('customer'));
+  const placed = await customer.request('/orders', { method:'POST', headers:{'Content-Type':'application/json','Idempotency-Key':uniqueKey()}, body:JSON.stringify(orderBody()) });
+  assert.equal(placed.status, 201);
+  const order = await placed.json();
+  const list = await customer.request('/account/orders');
+  assert.equal(list.status, 200);
+  assert.ok((await list.json()).orders.some(item => item.orderNumber === order.order.orderNumber));
+  const detail = await customer.request(`/account/orders/${order.order.orderNumber}`);
+  assert.equal(detail.status, 200);
+  assert.equal((await detail.json()).order.orderNumber, order.order.orderNumber);
+  const other = await loginAccount(await createAccount('customer'));
+  const forbidden = await other.request(`/account/orders/${order.order.orderNumber}`);
+  assert.equal(forbidden.status, 404);
 });
 
 test('owner report API returns selected period summaries and rejects malformed dates', async () => {

@@ -3,9 +3,14 @@
   if (!root || !window.MENU) return;
 
   const CART = window.KEHNFAN_CART;
+  const AUTH = window.KEHNFAN_AUTH || null;
   const { currency } = window.MENU;
-  const esc = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const fmtMoney = value => CART ? CART.fmtMoney(value) : `${currency}${Number(value) || 0}`;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const fmtMoney = n => {
+    if (CART) return CART.fmtMoney(n);
+    const val = Number(n || 0);
+    return Number.isInteger(val) ? currency + val : currency + Number(val.toFixed(2));
+  };
   function formatPaymentLabel(payment) {
     if (!payment) return 'Cash on Delivery';
     if (payment.method === 'cash-delivery') return 'Cash on Delivery';
@@ -43,6 +48,7 @@
       </form>
       ${lookupError ? `<p class="res-error" role="alert">${esc(lookupError)}</p>` : ''}
       <div class="ord-conf-empty__actions">
+        ${AUTH ? `<a class="btn btn--olive" href="${esc(AUTH.loginUrl(`${window.location.pathname.split('/').pop()}${window.location.search}`))}">Sign in to view receipt</a>` : ''}
         <a class="btn res-btn-outline" href="order.html">Order Online &rarr;</a>
         <a class="btn res-btn-outline" href="index.html#home">Back to Home</a>
       </div>
@@ -64,12 +70,13 @@
     root.innerHTML = `<div class="res-card ord-conf-card">
       <div class="ord-conf-hero">
         <div class="ord-conf-badge" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </div>
         <p class="eyebrow ord-conf-thanks">THANK YOU, ${esc(firstName.toUpperCase())}</p>
-        <h1 class="ord-conf-title">Your order is <em>${isDelivery ? 'on its way' : 'being prepared'}</em></h1>
+        <h1 class="ord-conf-title">Your order has been <em>placed successfully</em>!</h1>
+        <p class="ord-conf-lead">We've received your order and the kitchen is getting it ready. You can follow every step from your account or the live tracking page.</p>
         <p class="ord-conf-id">Order #${esc(order.orderNumber)}</p>
       </div>
 
@@ -126,8 +133,8 @@
       </div>
 
       <div class="ord-conf-actions">
-        <a class="btn btn--olive ord-conf-track-btn" href="tracking.html?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(new URLSearchParams(window.location.search).get('token') || '')}">Track Order &rarr;</a>
-        <a class="btn res-btn-outline ord-conf-secondary-btn" href="order.html">Order More</a>
+        <a class="btn btn--olive ord-conf-track-btn" href="account.html#orders">View My Orders &rarr;</a>
+        <a class="btn res-btn-outline ord-conf-secondary-btn" href="tracking.html?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(new URLSearchParams(window.location.search).get('token') || '')}">Track Order</a>
       </div>
     </div>`;
   }
@@ -136,9 +143,16 @@
     const params = new URLSearchParams(window.location.search);
     const orderNumber = (params.get('order') || '').trim().replace(/^#/, '');
     const token = params.get('token') || '';
-    if (!orderNumber || !token) { renderMissingOrder('A secure order tracking link is required.'); return; }
+    if (!orderNumber) { renderMissingOrder('Enter an order number to view a receipt.'); return; }
+    if (!token && !(AUTH && await AUTH.ready)) {
+      renderMissingOrder('Sign in to the customer account that placed this order, or open the secure receipt link from checkout.');
+      return;
+    }
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`);
+      const url = token
+        ? `/api/orders/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(token)}`
+        : `/api/account/orders/${encodeURIComponent(orderNumber)}`;
+      const res = await fetch(url, { credentials: 'same-origin' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.order) { renderMissingOrder(data.error || 'We could not find that order.'); return; }
       renderOrder(data.order);

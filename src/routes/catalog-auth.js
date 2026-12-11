@@ -31,8 +31,12 @@ async function catalogData() {
   const isFallback = actual.length === 0;
   const featured = (isFallback ? fallbackResult.rows.map(row => row.id) : actual);
   return {
-    categories: categoriesResult.rows.map(row => ({ id: row.id, label: row.label, description: row.description, image: row.image, parent: row.parent_slug || null, isGroup: row.isGroup })),
+    categories: [
+      { id: 'all', label: 'All', description: '', image: null, parent: null, isGroup: false },
+      ...categoriesResult.rows.map(row => ({ id: row.id, label: row.label, description: row.description, image: row.image, parent: row.parent_slug || null, isGroup: row.isGroup }))
+    ],
     products: productsResult.rows.map(row => ({ ...row, price: Number(row.price), isAvailable: row.available })),
+    allPreview: ['turkey-cheese-melt-sandwich', 'crispy-croissant-ice-cream', 'americano', 'brownies', 'salted-caramel-frappe', 'stuffed-with-creamy-chicken-salad-croissant'],
     featured,
     featuredIsFallback: isFallback,
     featuredLabel: isFallback ? 'Featured picks · fallback until real orders are placed' : 'Best sellers · based on placed orders',

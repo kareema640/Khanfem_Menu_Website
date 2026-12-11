@@ -50,8 +50,9 @@ async function loadItems(client, orderId) {
   return result.rows.map(row => ({ ...row, options:typeof row.options==='string'?JSON.parse(row.options):row.options }));
 }
 
-router.post('/orders', async (req, res) => {
+router.post('/orders', requireUser, async (req, res) => {
   const input = schema.parse(req.body);
+  const account = req.session.user;
   if (input.fulfillment === 'delivery' && input.address.length < 5) throw new AppError(400, 'Please enter your delivery address.', 'INVALID_ADDRESS');
   if (input.fulfillment === 'pickup' && !['ASAP · 15 min','9:15','9:30','9:45'].includes(input.pickupTime)) throw new AppError(400, 'Please select a pickup time.', 'INVALID_PICKUP_TIME');
   const allowed = input.fulfillment === 'delivery' ? 'cash-delivery' : 'cash-pickup';
@@ -113,7 +114,7 @@ router.post('/orders', async (req, res) => {
     const eta=new Date(Date.now()+((input.fulfillment==='delivery'?35:20)*60_000));
     const orderResult=await client.query(`INSERT INTO orders(order_number,tracking_token_hash,user_id,customer_name,customer_phone,customer_email,fulfillment,payment_method,delivery_address,delivery_instructions,pickup_time,customer_notes,promo_code,subtotal,discount_amount,delivery_fee,total_amount,currency_code,estimated_arrival_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
-      [orderNumber,tokenHash,req.session?.user?.id||null,input.fullName,input.phone,input.email||null,input.fulfillment,input.paymentMethod,input.fulfillment==='delivery'?input.address:null,input.instructions,input.fulfillment==='pickup'?input.pickupTime:null,input.notes,promoCode,subtotal,discount,fee,total,settings.currency_code,eta]);
+      [orderNumber,tokenHash,account.id,input.fullName,input.phone,input.email||account.email,input.fulfillment,input.paymentMethod,input.fulfillment==='delivery'?input.address:null,input.instructions,input.fulfillment==='pickup'?input.pickupTime:null,input.notes,promoCode,subtotal,discount,fee,total,settings.currency_code,eta]);
     const order=orderResult.rows[0];
     for (const item of priced) {
       const lineResult=await client.query(`INSERT INTO order_items(order_id,product_id,product_legacy_id,product_name_snapshot,product_slug_snapshot,product_category_snapshot,quantity,size_name,unit_price,line_total)

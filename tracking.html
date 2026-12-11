@@ -3,27 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta name="theme-color" content="#2a1710">
 <title>Live Order Tracking – Khanfem</title>
 <meta name="description" content="Track your Khanfem order status in real time, view estimated arrival time, and see your delivery location.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
-<script>
-  window.gm_authFailure = function () {
-    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-  };
-  (function () {
-    var origError = console.error;
-    console.error = function () {
-      origError.apply(console, arguments);
-      var msg = Array.prototype.map.call(arguments, function (a) { return String(a); }).join(' ');
-      if (msg.indexOf('OverQuotaMapError') !== -1 || msg.indexOf('QuotaExceededError') !== -1) {
-        window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-      }
-    };
-  })();
-</script>
 </head>
 <body data-page="tracking">
 <header class="nav nav--solid" id="nav">
@@ -49,14 +36,6 @@
     </button>
   </div>
 </header>
-
-<div class="gmp-quota-banner" id="gmpQuotaBanner" role="status" hidden>
-  <span>
-    Google Maps Platform quota reached. If you are the app owner, visit
-    <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">maps developer site</a>
-    for instructions to update your account.
-  </span>
-</div>
 
 <main class="chk-page ord-trk-page">
   <div class="ord-trk-shell" id="trackingRoot" aria-live="polite"></div>
@@ -102,6 +81,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/reservations.js"></script>
 <script src="js/tracking.js"></script>
 </body>
